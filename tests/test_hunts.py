@@ -15,6 +15,20 @@ def test_ip_hunt_normalises_ip():
     assert '"192.168.56.30"' in spl
 
 
+@pytest.mark.parametrize("name,target", [("host_commands", "soc-victim"), ("ip_activity", "192.168.56.30")])
+def test_hunts_decode_hex_commands_and_keep_regex_braces(name, target):
+    spl, _ = hunts.build(name, "1h", target)
+    # str.format() must turn the doubled braces into the {2} a regex needs, and the hex-decoding step must be there
+    assert "([0-9A-Fa-f]{2})" in spl and "{{" not in spl and "}}" not in spl
+    assert "urldecode(replace(a2," in spl and '"%\\1"' in spl
+    assert "table _time host cmd" in spl
+
+
+def test_ip_hunt_shows_a_command_for_audit_events_and_the_raw_line_for_the_rest():
+    spl, _ = hunts.build("ip_activity", "1h", "192.168.56.30")
+    assert 'eval cmd=if(isnull(cmd) OR cmd="", _raw, cmd)' in spl and "_raw |" not in spl.split("table")[-1]
+
+
 def test_targetless_hunt_ignores_target():
     spl, _ = hunts.build("ssh_failures", "15m", None)
     assert "Failed password" in spl

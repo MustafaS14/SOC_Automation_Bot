@@ -16,18 +16,26 @@ class Hunt:
     param: str | None  # "host", "ip" or None; fills {target}
 
 
+# The readable command of an EXECVE event, the same logic the detection rules use. Caldera hides some commands as
+# `sh -c <hex>`; the hex is decoded here. The doubled braces survive str.format() in build() as {2}.
+_CMD = (
+    ' | eval a2d=if(a0="sh" AND a1="-c" AND match(a2,"^([0-9A-Fa-f]{{2}})+$"),'
+    ' urldecode(replace(a2,"([0-9A-Fa-f]{{2}})","%\\1")), a2)'
+    ' | eval cmd=if(a0="sh" AND a1="-c", a2d,'
+    ' trim(a0." ".coalesce(a1,"")." ".coalesce(a2,"")." ".coalesce(a3,"")." ".coalesce(a4,"")." ".coalesce(a5,"")))'
+)
+
 # Assumes events land in index=linux; adjust once the Logstash pipeline is built.
 HUNTS = {
     "host_commands": Hunt(
         "Commands executed on a host (auditd)",
-        'search index=linux host="{target}" type=EXECVE'
-        ' | eval cmd=trim(a0." ".coalesce(a1,"")." ".coalesce(a2,"")." ".coalesce(a3,"")." ".coalesce(a4,"")." ".coalesce(a5,""))'
-        ' | table _time host cmd | head 20',
+        'search index=linux host="{target}" type=EXECVE' + _CMD + ' | table _time host cmd | head 20',
         "host",
     ),
     "ip_activity": Hunt(
         "Events mentioning an IP",
-        'search index=linux "{target}" | table _time host _raw | head 20',
+        # An audit EXECVE event shows its command; any other event keeps its raw line, in the same cmd column.
+        'search index=linux "{target}"' + _CMD + ' | eval cmd=if(isnull(cmd) OR cmd="", _raw, cmd) | table _time host cmd | head 20',
         "ip",
     ),
     "ssh_failures": Hunt(
