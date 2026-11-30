@@ -47,4 +47,6 @@ Both programs refuse to start and name the variables that still hold a reference
 
 ## On the Linux VM: systemd credentials
 
+The lab VM currently runs the bot with `soc-bot-lab.service`, which reads its secrets from `.env` (keep it readable only by the `soc-siem` user: `chmod 600 .env`). The credential-file setup below is the hardened alternative (`soc-bot.service`), kept as the next step.
+
 `op run` is for the Windows development machine. On the VM, each secret is a root-only file under `/etc/soc/credentials/`, and the service unit lists it with `LoadCredential=`. systemd gives the service a private copy in `$CREDENTIALS_DIRECTORY`. The programs read a secret from the environment first (so `op run` and a plain environment variable still work) and fall back to that file, named after the setting in lower case (`discord_token` for `DISCORD_TOKEN`). The secret is never put in the process environment or the unit file, so `systemctl show` and a process listing do not reveal it. Sample units and the `chown` / `chmod` commands: [infra/systemd/](../infra/systemd/README.md).

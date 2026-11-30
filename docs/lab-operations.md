@@ -18,7 +18,7 @@ How to start, use and stop the lab. For how it was built, see [lab-build-log.md]
 One command per machine does most of the manual steps below. Each script is safe to run again: it checks what is already running and only fixes the rest. Start the VMs in VirtualBox first (SIEM, then victim, then attacker), log in to each over SSH, then:
 
 ```bash
-# soc-siem: clock, Splunk + Logstash, alert definitions, the bot (in tmux)
+# soc-siem: clock, Splunk + Logstash, alert definitions, the bot (as the soc-bot-lab service, or in tmux until it is installed)
 cd ~/SOC_Automation_Bot && git pull && bash scripts/lab/start-siem.sh
 
 # soc-attacker: Caldera in tmux and the SOC profiles

@@ -41,7 +41,7 @@ Still to do:
 - A Windows victim with Sysmon, since most enterprise attacks target Windows.
 - Network telemetry with Suricata or Zeek on the host-only network, to see the command-and-control traffic.
 - A runbook per alert type: what an analyst checks and when to isolate.
-- Running the bot as a service, with database backups, token rotation and TLS between Splunk and the bot.
+- Running the bot as a service is **done for the lab** (`soc-bot-lab.service`, see [lab-operations.md](lab-operations.md)); still open: database backups, token rotation, TLS between Splunk and the bot, and moving the secrets from `.env` to the credential files of the hardened unit.
 
 ## Known gaps to close along the way
 

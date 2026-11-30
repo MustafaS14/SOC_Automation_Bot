@@ -20,7 +20,7 @@ The API is read-only (`GET /api/incidents`, `/api/incidents/{id}`, `/api/counts`
    echo "API_SECRET=$(openssl rand -hex 32)" >> .env
    grep -c '^API_SECRET=' .env      # must print 1
    ```
-2. Restart the bot from the project folder with the venv active:
+2. Restart the bot. If the `soc-bot-lab` service is installed (see [lab-operations.md](lab-operations.md)), run `sudo systemctl restart soc-bot-lab` and skip to step 3. Otherwise, from the project folder with the venv active:
    ```
    cd ~/SOC_Automation_Bot
    source .venv/bin/activate

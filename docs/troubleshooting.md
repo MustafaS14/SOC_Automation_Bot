@@ -66,7 +66,7 @@ Problems hit while building the lab, with the cause and the fix. Useful as a che
 | The alert list shows an old *Next scheduled time* after a restart | Splunk has not recalculated the schedule yet | Wait a few minutes, then check `index=_internal sourcetype=scheduler savedsearch_name="<alert name>*"` |
 | Discord: "Improper token" when the bot starts | The token was pasted twice into `.env` | Reset the token, paste it once; a valid token has three dot-separated parts |
 | Discord: Acknowledge answers "The application didn't respond in time" | The alert channel is missing from `ALLOWED_CHANNEL_IDS` | Add it, restart the bot |
-| Bot: `address already in use` on port 8765 | An earlier bot process is still running | `pkill -f "python -m soc_bot"`, start again |
+| Bot: `address already in use` on port 8765 | An earlier bot process is still running (with the `soc-bot-lab` service installed, the service itself may be the one running) | `sudo systemctl status soc-bot-lab`; if it is the service, use `sudo systemctl restart soc-bot-lab` instead of starting a second copy by hand; otherwise `pkill -f "python -m soc_bot"` and start again |
 | Bot: `python -m soc_bot` fails with a missing module | The virtual environment is not active | `source .venv/bin/activate` first |
 | Splunk: custom alert action not found in the `search` app | The app does not export the action | `export = system` in `metadata/default.meta`, then `/debug/refresh` |
 | Splunk alert editor does not list the custom action | Actions without a UI form are hidden | Add `action.soc_bot_webhook = 1` to the stanza in `savedsearches.conf` |
