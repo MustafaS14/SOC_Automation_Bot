@@ -1,0 +1,24 @@
+# Lab unit for the Discord bot on soc-siem. It runs the code where the lab already keeps it
+# (~/SOC_Automation_Bot, its .venv and its .env), so nothing moves. For a hardened setup with
+# a separate service user and root-only credential files, use soc-bot.service instead (see README.md here).
+[Unit]
+Description=SOC Automation Bot (lab)
+After=network-online.target docker.service
+Wants=network-online.target
+
+[Service]
+User=soc-siem
+Group=soc-siem
+WorkingDirectory=/home/soc-siem/SOC_Automation_Bot
+# The bot reads its settings and secrets from .env in the working directory (readable by soc-siem only).
+ExecStart=/home/soc-siem/SOC_Automation_Bot/.venv/bin/python -m soc_bot
+# Come back after a crash, but not in a tight loop if the configuration is wrong.
+Restart=on-failure
+RestartSec=5
+StartLimitIntervalSec=120
+StartLimitBurst=5
+NoNewPrivileges=true
+PrivateTmp=true
+
+[Install]
+WantedBy=multi-user.target

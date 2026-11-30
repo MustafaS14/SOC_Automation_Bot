@@ -88,7 +88,18 @@ Then run an operation. The first one is described in [../attack-scenarios/01-dis
 
 ## Starting and stopping the bot
 
-The bot is not a service yet, so it is started by hand after each boot of `soc-siem` (the Splunk containers start on their own):
+The bot can run as a systemd service (`soc-bot-lab`), so it starts at boot and comes back after a crash. Install it once on `soc-siem`:
+
+```
+cd ~/SOC_Automation_Bot && git pull
+pkill -f "python -m soc_bot"
+sudo cp infra/systemd/soc-bot-lab.service /etc/systemd/system/
+sudo systemctl daemon-reload
+sudo systemctl enable --now soc-bot-lab
+systemctl status soc-bot-lab --no-pager
+```
+
+Logs: `journalctl -u soc-bot-lab -f`. Restart after a code change: `sudo systemctl restart soc-bot-lab`. `start-siem.sh` and `stop-siem.sh` use the service when it is installed. Until then (or to run it by hand), the bot starts like this after each boot of `soc-siem` (the Splunk containers start on their own):
 
 ```
 ssh soc-siem@192.168.56.10
