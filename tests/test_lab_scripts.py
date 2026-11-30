@@ -58,3 +58,26 @@ def test_attacker_script_recovers_from_unreadable_caldera_state():
 
 def test_victim_script_checks_the_cron_rules():
     assert "cron_change" in (LAB / "start-victim.sh").read_text()
+
+
+SYSTEMD = Path(__file__).resolve().parent.parent / "infra" / "systemd"
+
+
+def test_lab_unit_runs_the_bot_from_the_lab_folder_and_restarts_it():
+    text = (SYSTEMD / "soc-bot-lab.service").read_text()
+    assert b"\r" not in (SYSTEMD / "soc-bot-lab.service").read_bytes()
+    assert "ExecStart=/home/soc-siem/SOC_Automation_Bot/.venv/bin/python -m soc_bot" in text
+    assert "WorkingDirectory=/home/soc-siem/SOC_Automation_Bot" in text
+    assert "Restart=on-failure" in text
+    assert "WantedBy=multi-user.target" in text
+    # No secrets in the unit: they stay in .env.
+    for banned in ("TOKEN=", "SECRET=", "API_KEY="):
+        assert banned not in text
+
+
+def test_siem_scripts_prefer_the_service_and_keep_tmux_as_a_fallback():
+    start = (LAB / "start-siem.sh").read_text()
+    stop = (LAB / "stop-siem.sh").read_text()
+    assert "systemctl start soc-bot-lab" in start
+    assert "tmux new-session -d -s bot" in start       # still works before the unit is installed
+    assert "systemctl stop soc-bot-lab" in stop

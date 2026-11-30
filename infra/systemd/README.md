@@ -6,6 +6,17 @@ Each secret lives in its own file that only root can read. systemd hands the ser
 
 The file name is the setting name in lower case: `DISCORD_TOKEN` is read from `discord_token`. Secrets that can be supplied this way: `DISCORD_TOKEN`, `WEBHOOK_SECRET`, `API_SECRET`, `SPLUNK_TOKEN`, `SPLUNK_HEC_TOKEN`, `ABUSEIPDB_API_KEY`, `VIRUSTOTAL_API_KEY`, `SOC_WEB_SECRET_KEY`, `SOC_BOT_API_SECRET`.
 
+## The lab unit (`soc-bot-lab.service`)
+
+For the VirtualBox lab, `soc-bot-lab.service` runs the bot as user `soc-siem` from `~/SOC_Automation_Bot`, with its `.venv` and `.env`, so nothing has to move. It restarts the bot after a crash (at most five times in two minutes) and starts it at boot. Secrets stay in `.env`; for the hardened setup below (separate service user, root-only credential files) use `soc-bot.service` instead.
+
+```bash
+sudo cp infra/systemd/soc-bot-lab.service /etc/systemd/system/
+sudo systemctl daemon-reload
+sudo systemctl enable --now soc-bot-lab
+journalctl -u soc-bot-lab -n 20
+```
+
 ## Set up
 
 ```bash

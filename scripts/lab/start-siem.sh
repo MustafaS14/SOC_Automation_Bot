@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Cold start for soc-siem: Splunk + Logstash, the alert definitions, and the bot (in tmux).
+# Cold start for soc-siem: Splunk + Logstash, the alert definitions, and the bot (systemd service soc-bot-lab if installed, otherwise tmux).
 # Safe to run again: it only starts what is not already running.
 #   bash scripts/lab/start-siem.sh
 set -u
@@ -47,6 +47,13 @@ echo "  then open Splunk /debug/refresh and click Refresh once"
 say "Bot"
 if pgrep -f "python -m soc_bot" >/dev/null; then
     ok "bot already running"
+elif systemctl cat soc-bot-lab >/dev/null 2>&1; then
+    sudo systemctl start soc-bot-lab
+    if wait_for 40 port_open "$BOT_PORT"; then
+        ok "bot started as the soc-bot-lab service (logs: journalctl -u soc-bot-lab -f)"
+    else
+        bad "bot is not listening on $BOT_PORT. Look at it: journalctl -u soc-bot-lab -n 30"
+    fi
 else
     tmux kill-session -t bot 2>/dev/null
     tmux new-session -d -s bot "cd '$REPO' && . .venv/bin/activate && python -m soc_bot; echo; echo 'Bot stopped. Press Enter to close.'; read"
