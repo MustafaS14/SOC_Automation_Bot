@@ -489,6 +489,7 @@ The lab was started from cold with the one-command scripts (Splunk took about 20
 
 - Install the `soc-bot-lab` systemd service on `soc-siem` (unit and scripts are in the repo; see [lab-operations.md](lab-operations.md)) and record the reboot test here.
 - Put the alert throttle back to its normal value (30 minutes) after demos.
+- Add CVE integration: a `/cve` lookup (NVD and CISA KEV), then CVE context on cards, then a vulnerability scan of the lab VMs; details in [roadmap.md](roadmap.md).
 - Richer cards: show the commands and techniques on the Discord card (the Discovery search already returns `what` and `commands`; the bot reads only `host`, `src_ip`, `severity`).
 - Connect the whole operation to the existing web UI and relay the Claude Code assistant to it.
 - A sturdier Masquerading search: check the real executable path, not the typed name `./splunkd`.
