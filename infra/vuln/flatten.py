@@ -6,6 +6,10 @@ Standard library only, so it runs on the victim with nothing installed. Usage:
 
 A line has "type": "finding" (one CVE in one package) or "type": "summary" (counts for the scan, written even
 when nothing was found, so Splunk can tell "clean" from "never scanned"). All lines of a scan share `scan_id`.
+
+Ubuntu and Debian list thousands of CVEs as "affected" with no fix released yet. Only the findings that have a fix
+are written as lines (those are the ones an analyst can act on); the summary counts all of them, and `unfixed` says
+how many were left out.
 """
 
 from __future__ import annotations
@@ -28,7 +32,7 @@ def _cvss(vuln: dict[str, Any]) -> float | None:
     return None
 
 
-def flatten(report: Any, host: str, scan_epoch: int) -> list[dict[str, Any]]:
+def flatten(report: Any, host: str, scan_epoch: int, *, only_fixable: bool = True) -> list[dict[str, Any]]:
     scan_id = str(scan_epoch)
     base = {"scan_id": scan_id, "scan_epoch": scan_epoch, "host": host, "scanner": "trivy"}
     findings: list[dict[str, Any]] = []
@@ -51,9 +55,10 @@ def flatten(report: Any, host: str, scan_epoch: int) -> list[dict[str, Any]]:
                 "cvss": _cvss(vuln), "title": str(vuln.get("Title", ""))[:200] or None,
             })
     counts = {s.lower(): sum(1 for f in findings if f["severity"] == s) for s in SEVERITIES}
+    fixable = [f for f in findings if f["fixed"]]
     summary = {**base, "type": "summary", "total": len(findings), **counts,
-               "fixable": sum(1 for f in findings if f["fixed"])}
-    return [*findings, summary]
+               "fixable": len(fixable), "unfixed": len(findings) - len(fixable)}
+    return [*(fixable if only_fixable else findings), summary]
 
 
 def main(argv: list[str]) -> int:

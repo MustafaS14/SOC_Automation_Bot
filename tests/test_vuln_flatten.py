@@ -26,8 +26,15 @@ REPORT = {"Results": [{"Target": "ubuntu", "Vulnerabilities": [
 ]}]}
 
 
-def test_one_line_per_finding_and_a_summary():
+def test_only_fixable_findings_are_lines_but_the_summary_counts_everything():
     lines = flatten(REPORT, "soc-victim", 1700000000)
+    assert [x["cve"] for x in lines[:-1]] == ["CVE-2021-4034"]
+    summary = lines[-1]
+    assert (summary["total"], summary["fixable"], summary["unfixed"]) == (3, 1, 2)
+
+
+def test_one_line_per_finding_and_a_summary():
+    lines = flatten(REPORT, "soc-victim", 1700000000, only_fixable=False)
     findings, summary = lines[:-1], lines[-1]
     assert [f["cve"] for f in findings] == ["CVE-2021-4034", "CVE-2020-0001", "CVE-2019-0002"]  # dup and DLA dropped
     assert all(f["type"] == "finding" and f["host"] == "soc-victim" and f["scan_id"] == "1700000000" for f in findings)
@@ -36,7 +43,7 @@ def test_one_line_per_finding_and_a_summary():
 
 
 def test_cvss_prefers_nvd_v3_then_falls_back():
-    first, second = flatten(REPORT, "h", 1)[:2]
+    first, second = flatten(REPORT, "h", 1, only_fixable=False)[:2]
     assert first["cvss"] == 7.8 and first["fixed"] == "0.105-1"
     assert second["cvss"] == 2.1 and second["fixed"] is None and second["severity"] == "LOW"
 
@@ -52,7 +59,7 @@ def test_output_lines_are_compact_json(tmp_path, capsys):
     path.write_text(json.dumps(REPORT))
     assert flatten_mod.main(["flatten.py", str(path), "soc-victim", "1700000000"]) == 0
     out = capsys.readouterr().out.strip().splitlines()
-    assert len(out) == 4 and all(json.loads(line) for line in out) and " " not in out[0].split('"title"')[0]
+    assert len(out) == 2 and all(json.loads(line) for line in out) and " " not in out[0].split('"title"')[0]
 
 
 @pytest.mark.parametrize("path", [VULN / "soc-vuln-scan", VULN / "soc-vuln-scan.cron", VULN / "flatten.py",
