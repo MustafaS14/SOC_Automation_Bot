@@ -196,10 +196,11 @@ class CveReport:
 
     @property
     def percentile_text(self) -> str | None:
-        """The EPSS percentile as a whole percentage, rounded down (0.9999 is above 99% of CVEs, not 100%)."""
+        """The EPSS percentile, rounded down and capped at 99.9%: a CVE cannot rank above all of the CVEs, itself included."""
         if self.epss_percentile is None:
             return None
-        return f"{int(self.epss_percentile * 100 + 1e-6)}%"
+        value = int(self.epss_percentile * 1000 + 1e-6) / 10
+        return f"{min(value, 99.9):.1f}%" if value >= 99 else f"{int(value)}%"
 
     @property
     def brief(self) -> str:
