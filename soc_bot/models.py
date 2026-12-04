@@ -188,11 +188,25 @@ class CveReport:
         return rating
 
     @property
+    def epss_text(self) -> str | None:
+        """EPSS as a percentage, rounded down so a value just under 1 never reads as a certainty (for example 99.9%)."""
+        if self.epss is None:
+            return None
+        return f"{int(self.epss * 1000 + 1e-6) / 10:.1f}%"
+
+    @property
+    def percentile_text(self) -> str | None:
+        """The EPSS percentile as a whole percentage, rounded down (0.9999 is above 99% of CVEs, not 100%)."""
+        if self.epss_percentile is None:
+            return None
+        return f"{int(self.epss_percentile * 100 + 1e-6)}%"
+
+    @property
     def brief(self) -> str:
         """One line for a comment or a card, for example ``Known exploited, CVSS 10.0 (CRITICAL), EPSS 94.0%``."""
         parts = [self.priority]
         if self.cvss_score is not None:
             parts.append(f"CVSS {self.cvss_score:.1f}" + (f" ({self.cvss_severity})" if self.cvss_severity else ""))
         if self.epss is not None:
-            parts.append(f"EPSS {self.epss * 100:.1f}%")
+            parts.append(f"EPSS {self.epss_text}")
         return ", ".join(parts)
