@@ -6,7 +6,7 @@ from typing import Any
 import discord
 from discord.utils import escape_markdown, format_dt
 
-from ..models import Incident, IpReport, IsolationResult
+from ..models import CveReport, Incident, IpReport, IsolationResult
 
 SEVERITY_COLORS = {
     "High": discord.Color.red(),
@@ -21,6 +21,12 @@ VERDICT_COLORS = {
     "Internal": discord.Color.greyple(),
     "Unknown": discord.Color.light_grey(),
     "Incomplete": discord.Color.light_grey(),
+}
+CVE_COLORS = {
+    "Known exploited": discord.Color.red(),
+    "High": discord.Color.orange(),
+    "Medium": discord.Color.gold(),
+    "Low": discord.Color.green(),
 }
 
 
@@ -119,6 +125,48 @@ def ip_report(report: IpReport) -> discord.Embed:
             embed.add_field(name=name, value=md(value, 200))
     if report.errors:
         embed.add_field(name="Warnings", value=md("; ".join(report.errors)), inline=False)
+    return embed
+
+
+def cve_report(report: CveReport) -> discord.Embed:
+    embed = discord.Embed(
+        title=f"CVE lookup - {report.cve_id}",
+        description=f"Priority: **{report.priority}**",
+        color=CVE_COLORS.get(report.priority, discord.Color.light_grey()),
+        url=f"https://nvd.nist.gov/vuln/detail/{report.cve_id}",  # the ID is validated, so the link is safe
+    )
+    if not report.found:
+        if not report.errors:
+            embed.add_field(
+                name="Note",
+                value="NVD has no record of this ID. It may be reserved, very new, or mistyped.",
+                inline=False,
+            )
+    else:
+        if report.cvss_score is not None:
+            severity = f" {report.cvss_severity}" if report.cvss_severity else ""
+            version = f" (CVSS {report.cvss_version})" if report.cvss_version else ""
+            embed.add_field(name="Severity", value=md(f"{report.cvss_score:.1f}{severity}{version}", 100))
+        if report.epss is not None:
+            where = f", above {report.epss_percentile * 100:.0f}% of CVEs" if report.epss_percentile is not None else ""
+            embed.add_field(name="EPSS (30 days)", value=md(f"{report.epss * 100:.1f}% chance of exploitation{where}", 200))
+        if report.kev:
+            due = f", fix due {report.kev_due[:10]}" if report.kev_due else ""
+            added = f" since {report.kev_added[:10]}" if report.kev_added else ""
+            embed.add_field(name="CISA exploited list", value=md(f"Yes{added}{due}", 200), inline=False)
+            if report.kev_name:
+                embed.add_field(name="CISA name", value=md(report.kev_name, 200), inline=False)
+        else:
+            embed.add_field(name="CISA exploited list", value="Not listed", inline=False)
+        if report.weakness:
+            embed.add_field(name="Weakness", value=md(report.weakness, 50))
+        if report.published:
+            embed.add_field(name="Published", value=md(report.published[:10], 20))
+        if report.description:
+            embed.add_field(name="Summary", value=md(report.description, 900), inline=False)
+    if report.errors:
+        embed.add_field(name="Warnings", value=md("; ".join(report.errors)), inline=False)
+    embed.set_footer(text="Public data about the CVE (NVD, CISA, FIRST EPSS). It does not say that any host here is vulnerable.")
     return embed
 
 
@@ -224,6 +272,10 @@ def first_response(incident_id: int, result: Any) -> discord.Embed:
         embed.add_field(name=f"Source IP {md(report.ip, 60)}", value=" - ".join(parts), inline=False)
     elif result.enrich_error:
         embed.add_field(name="Source IP", value=f"Enrichment failed ({md(result.enrich_error, 100)}).", inline=False)
+    if result.cves:
+        lines = [f"**{found.cve_id}** - {md(found.brief, 120)}" for found in result.cves]
+        lines.append("Context only: a CVE named in the evidence does not show that the host is vulnerable.")
+        embed.add_field(name="CVE named in the evidence", value=_t("\n".join(lines), 1000), inline=False)
     embed.set_footer(text="Automatic and read-only. A person decides and acts.")
     return embed
 

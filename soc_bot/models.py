@@ -141,3 +141,58 @@ class IpReport:
         if self.errors:
             return "Incomplete"
         return "Clean"
+
+
+@dataclass
+class CveReport:
+    """What the public vulnerability sources say about one CVE: NVD (description, CVSS, CISA exploited flag) and EPSS.
+
+    It describes the CVE, never a host: nothing here says that any machine in the lab is vulnerable.
+    """
+
+    cve_id: str
+    found: bool = False
+    description: str | None = None
+    cvss_score: float | None = None
+    cvss_severity: str | None = None
+    cvss_version: str | None = None
+    published: str | None = None
+    weakness: str | None = None  # CWE id, for example CWE-79
+    kev: bool = False  # on CISA's Known Exploited Vulnerabilities list, so exploited in the wild
+    kev_added: str | None = None
+    kev_due: str | None = None
+    kev_name: str | None = None
+    epss: float | None = None  # probability (0 to 1) of exploitation in the next 30 days
+    epss_percentile: float | None = None
+    errors: list[str] = field(default_factory=list)
+
+    @property
+    def priority(self) -> str:
+        if not self.found:
+            # A failed lookup must not read as "no such CVE".
+            return "Incomplete" if self.errors else "Not found"
+        if self.kev:
+            return "Known exploited"
+        score, epss = self.cvss_score or 0.0, self.epss or 0.0
+        if score >= 9.0 or epss >= 0.5:
+            rating = "High"
+        elif score >= 7.0 or epss >= 0.1:
+            rating = "Medium"
+        elif self.cvss_score is None and self.epss is None:
+            return "Unrated"
+        else:
+            rating = "Low"
+        # With one source missing, a low rating could be wrong, so it is not offered as reassurance.
+        if self.errors and rating == "Low":
+            return "Incomplete"
+        return rating
+
+    @property
+    def brief(self) -> str:
+        """One line for a comment or a card, for example ``Known exploited, CVSS 10.0 (CRITICAL), EPSS 94.0%``."""
+        parts = [self.priority]
+        if self.cvss_score is not None:
+            parts.append(f"CVSS {self.cvss_score:.1f}" + (f" ({self.cvss_severity})" if self.cvss_severity else ""))
+        if self.epss is not None:
+            parts.append(f"EPSS {self.epss * 100:.1f}%")
+        return ", ".join(parts)

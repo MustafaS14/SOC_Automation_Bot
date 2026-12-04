@@ -634,3 +634,20 @@ def test_ip_lookup_lives_on_the_enrich_tab_not_the_dashboard(stack):
     client, _ = login(app, "read")
     assert "IP reputation lookup" not in client.get("/").get_data(as_text=True)
     assert 'name="ip"' in client.get("/enrich").get_data(as_text=True)
+
+
+def test_cve_lookup_form_records_on_incident(stack):
+    app, backends, _ = stack
+    client, _ = login(app, "read")
+    resp = post(client, "/enrich/cve", "/enrich", cve="CVE-2021-44228", incident="2")
+    assert resp.status_code == 200 and b"Known exploited" in resp.data
+    assert backends.runner.run(backends.store.get(2)).comments[-1].body.startswith("CVE lookup CVE-2021-44228")
+
+
+def test_cve_lookup_rejects_junk_and_needs_read(stack):
+    app, _, _ = stack
+    client, _ = login(app, "read")
+    assert post(client, "/enrich/cve", "/enrich", cve="CVE-1-1; rm").status_code == 302
+    assert b"CVE" in client.get("/enrich").data
+    viewer, _ = login(app, "viewer")
+    assert viewer.get("/enrich").status_code == 403

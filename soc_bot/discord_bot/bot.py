@@ -16,6 +16,7 @@ from ..ai import Assistant, ToolContext, build_assistant
 from ..audit import AuditLogger
 from ..clients import (
     APIError,
+    CveClient,
     EnrichmentClient,
     HecClient,
     NotConfiguredError,
@@ -71,6 +72,7 @@ class SocBot(commands.Bot):
         self.hec: Any = None
         self.ssh: Any = None
         self.enrichment: Any = None
+        self.cve: Any = None
         self.assistant: Assistant | None = None
 
     async def setup_hook(self) -> None:
@@ -115,6 +117,7 @@ class SocBot(commands.Bot):
             self.splunk = mock.MockSplunkClient()
             self.ssh = mock.MockSshResponseClient()
             self.enrichment = mock.MockEnrichmentClient()
+            self.cve = mock.MockCveClient()
             return
 
         self.store = IncidentStore(s.db_path)
@@ -122,6 +125,7 @@ class SocBot(commands.Bot):
         self.enrichment = EnrichmentClient(
             http=self._http, abuseipdb_key=s.abuseipdb_api_key, virustotal_key=s.virustotal_api_key
         )
+        self.cve = CveClient(http=self._http, nvd_key=s.nvd_api_key)
         if s.splunk_url:
             # Lab Splunk usually has a self-signed certificate, so TLS verification is configurable.
             self._splunk_http = httpx.AsyncClient(timeout=httpx.Timeout(30.0), verify=s.splunk_verify_tls)
@@ -177,7 +181,9 @@ class SocBot(commands.Bot):
     async def _first_response(self, incident: Incident, channel: discord.abc.Messageable) -> None:
         """Read-only hunts and IP enrichment for a new alert. Failures never affect the alert itself."""
         try:
-            result = await first_response.run(incident, splunk=self.splunk, enrichment=self.enrichment)
+            result = await first_response.run(
+                incident, splunk=self.splunk, enrichment=self.enrichment, cve=self.cve
+            )
             if result.empty:
                 return
             failed = any(h.rows is None for h in result.hunts) or bool(result.enrich_error)
@@ -186,6 +192,7 @@ class SocBot(commands.Bot):
                 outcome="partial" if failed else "success",
                 hunts=",".join(h.name for h in result.hunts) or None,
                 verdict=result.report.verdict if result.report else None,
+                cves=",".join(c.cve_id for c in result.cves) or None,
             )
             if self.hec:
                 self._spawn(self.hec.send(entry))

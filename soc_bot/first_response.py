@@ -1,7 +1,8 @@
 """Automatic first response: the read-only lookups an analyst would run first on a new alert.
 
-Only predefined hunts and the IP enrichment are used. Nothing here changes a host, and a private
-address is never sent to a third party (the enrichment client already guarantees that).
+Only predefined hunts, the IP enrichment and CVE lookups are used. Nothing here changes a host, and a private
+address is never sent to a third party (the enrichment client already guarantees that). A CVE ID is public, so
+looking one up reveals nothing about the lab; it is context for the analyst and never proof that a host is vulnerable.
 """
 
 from __future__ import annotations
@@ -11,8 +12,8 @@ from dataclasses import dataclass, field
 from typing import Any
 
 from .hunts import build
-from .models import Incident, IpReport
-from .validators import ValidationError
+from .models import CveReport, Incident, IpReport
+from .validators import ValidationError, find_cve_ids
 
 log = logging.getLogger("soc_bot")
 
@@ -20,6 +21,8 @@ WINDOW = "1h"
 HOST_HUNT = "host_commands"
 IP_HUNT = "ip_activity"
 MAX_COMMENT_ROWS = 5
+MAX_CVES = 3
+CVE_CAVEAT = "Context only: a CVE named in the evidence does not show that the host is vulnerable."
 
 
 def row_text(row: dict[str, Any]) -> str:
@@ -41,11 +44,12 @@ class FirstResponse:
     hunts: list[HuntOutcome] = field(default_factory=list)
     report: IpReport | None = None
     enrich_error: str | None = None
+    cves: list[CveReport] = field(default_factory=list)
     notes: list[str] = field(default_factory=list)
 
     @property
     def empty(self) -> bool:
-        return not self.hunts and self.report is None and self.enrich_error is None and not self.notes
+        return not self.hunts and self.report is None and self.enrich_error is None and not self.cves and not self.notes
 
 
 async def _hunt(splunk: Any, name: str, label: str, target: str, window: str) -> HuntOutcome:
@@ -60,7 +64,22 @@ async def _hunt(splunk: Any, name: str, label: str, target: str, window: str) ->
         return HuntOutcome(name, label, error=type(exc).__name__)
 
 
-async def run(incident: Incident, *, splunk: Any, enrichment: Any, window: str = WINDOW) -> FirstResponse:
+async def _cve_context(incident: Incident, result: FirstResponse, cve: Any) -> list[CveReport]:
+    """Look up the CVE IDs written in the alert or in the commands the hunts found. A failure skips that ID."""
+    rows = [row_text(row) for hunt in result.hunts for row in hunt.rows or []]
+    text = "\n".join([incident.rule or "", incident.description or "", *rows])
+    reports: list[CveReport] = []
+    for cve_id in find_cve_ids(text, MAX_CVES):
+        try:
+            reports.append(await cve.lookup(cve_id))
+        except Exception as exc:  # a failed lookup must not stop the first response
+            log.warning("First-response CVE lookup failed: %s", type(exc).__name__)
+    return reports
+
+
+async def run(
+    incident: Incident, *, splunk: Any, enrichment: Any, cve: Any = None, window: str = WINDOW
+) -> FirstResponse:
     result = FirstResponse(window=window)
     if splunk is None and (incident.host or incident.src_ip):
         result.notes.append("Splunk is not configured, so the hunts were skipped.")
@@ -77,6 +96,8 @@ async def run(incident: Incident, *, splunk: Any, enrichment: Any, window: str =
             except Exception as exc:
                 log.warning("First-response enrichment failed: %s", type(exc).__name__)
                 result.enrich_error = type(exc).__name__
+    if cve is not None:
+        result.cves = await _cve_context(incident, result, cve)
     return result
 
 
@@ -101,4 +122,8 @@ def summary(result: FirstResponse) -> str:
         lines.append(f"- Source IP {report.ip}: " + ", ".join(parts) + ".")
     elif result.enrich_error:
         lines.append(f"- Source IP enrichment failed ({result.enrich_error}).")
+    for found in result.cves:
+        lines.append(f"- CVE named in the evidence, {found.cve_id}: {found.brief}.")
+    if result.cves:
+        lines.append(f"- {CVE_CAVEAT}")
     return "\n".join(lines)

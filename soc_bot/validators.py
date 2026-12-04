@@ -27,6 +27,34 @@ def parse_incident_ref(value: str) -> int:
     return int(value)
 
 
+_CVE_RE = re.compile(r"^CVE-(\d{4})-(\d{4,7})$", re.IGNORECASE)
+_CVE_IN_TEXT = re.compile(r"(?<![A-Za-z0-9])CVE-\d{4}-\d{4,7}(?![0-9])", re.IGNORECASE)
+
+
+def parse_cve_id(value: str) -> str:
+    """A CVE identifier such as ``CVE-2021-44228``, upper-cased. Anything else is rejected before any lookup."""
+    text = value.strip()
+    match = _CVE_RE.match(text)
+    if not match or not 1990 <= int(match.group(1)) <= 2100:
+        raise ValidationError(f"`{_shown(value)}` is not a valid CVE ID (expected CVE-YYYY-NNNN).")
+    return text.upper()
+
+
+def find_cve_ids(text: str, limit: int = 3) -> list[str]:
+    """CVE IDs written in free text (an alert, a command line), upper-cased, without repeats, in order, at most `limit`."""
+    found: list[str] = []
+    for match in _CVE_IN_TEXT.finditer(text or ""):
+        try:
+            cve = parse_cve_id(match.group(0))
+        except ValidationError:
+            continue
+        if cve not in found:
+            found.append(cve)
+        if len(found) >= limit:
+            break
+    return found
+
+
 def parse_ip(value: str) -> ipaddress.IPv4Address | ipaddress.IPv6Address:
     try:
         return ipaddress.ip_address(value.strip())
