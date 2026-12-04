@@ -500,7 +500,7 @@ The lab was started from cold with the one-command scripts (Splunk took about 20
 - Added a `/cve <id> [incident]` command, a CVE box on the console's Enrich tab and CVE context on first-response cards. Sources: NVD (description, CVSS, CISA exploited-in-the-wild flag) and FIRST EPSS; both are free and need no key (`NVD_API_KEY` is optional and only raises NVD's limit).
 - Priority: Known exploited, High, Medium, Low, Unrated, Not found, or Incomplete. A failed source always shows Incomplete, never a reassuring Low, and failures are not cached (results are cached for an hour).
 - First responses look up CVE IDs named in the incident's rule, description or hunt rows (up to three) and label them: a CVE named in the evidence does not show that the host is vulnerable.
-- Live test pending: run `/cve CVE-2021-44228` from Discord and the console box after deploying.
+- Live test (2026-12-04): after `git pull` and `sudo systemctl restart soc-bot-lab` on `soc-siem`, `/cve CVE-2021-44228` in Discord returned priority Known exploited, CVSS 3.1 10.0 CRITICAL, EPSS at the top of the scale, listed by CISA since 2021-12-10 (fix due 2021-12-24), with the footer saying it does not show that any host is vulnerable. `soc-siem` reaches NVD and FIRST without a key. The console box and a first-response card with a CVE in the rule are still to be tried.
 
 ## 25. Next
 
