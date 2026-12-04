@@ -105,6 +105,17 @@ def cve(report: Any) -> PageContext:
     return finish(f"lookup of {report.cve_id}", lines)
 
 
+def vulns(report: Any) -> PageContext:
+    lines = [f"Host: {_line(report.host)}", f"Priority: {report.priority}", f"Scanned: {report.scanned}",
+             f"CVEs listed: {report.total}", f"With a fix: {report.fixable}", f"No fix yet: {report.unfixed}"]
+    groups = report.grouped()
+    lines.append(f"Distinct CVEs with a fix: {len(groups)}")
+    for g in groups[:MAX_ROWS]:
+        lines.append(f"{_line(g.cve)} | {_line(g.severity)} | CVSS {g.cvss} | {len(g.packages)} package(s): {_line(g.packages[0])}")
+    lines += [f"Note: {_line(e)}" for e in report.errors[:3]]
+    return finish(f"vulnerability scan of {_line(report.host)}", lines)
+
+
 def audit_rows(rows: Sequence[Mapping[str, Any]], total: int, shown: Mapping[str, str]) -> PageContext:
     lines = [f"Audit entries matching: {total}", "Filters: " + (", ".join(f"{k}={v}" for k, v in shown.items()) or "none")]
     for r in list(rows)[:MAX_ROWS]:

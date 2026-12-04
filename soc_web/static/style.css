@@ -535,3 +535,6 @@ a.attack:hover { border-color: var(--cream); color: var(--cream); }
 @media (max-width: 560px) { .tl-chip { padding: 8px 10px; } }
 .v-Known-exploited { color: var(--red); } .v-High { color: var(--orange); } .v-Medium { color: var(--orange); } .v-Low { color: var(--teal); }
 .v-Not-found, .v-Unrated { color: var(--cream); }
+.v-Critical-fixes-pending { color: var(--red); } .v-High-fixes-pending, .v-Fixes-pending { color: var(--orange); }
+.v-No-fixable-CVEs { color: var(--teal); } .v-Not-scanned { color: var(--cream); }
+.sev-CRITICAL { color: var(--red); } .sev-HIGH, .sev-MEDIUM { color: var(--orange); } .sev-LOW { color: var(--teal); }

@@ -33,6 +33,7 @@ from werkzeug.exceptions import HTTPException
 from werkzeug.middleware.proxy_fix import ProxyFix
 
 from soc_bot import attack_coverage, hunts
+from soc_bot import vulns as vuln_scan
 from soc_bot.ai import split_plain_words
 from soc_bot.ai.assistant import MAX_QUESTION_CHARS
 from soc_bot.ai.backends import CHAT_MODELS
@@ -44,7 +45,7 @@ from soc_bot.rbac import Permission
 from soc_bot.models import TECHNIQUE_RE
 from soc_bot.store import CLASSIFICATIONS, SEVERITIES
 from soc_bot.store.incidents import ORDERS
-from soc_bot.validators import ValidationError, parse_cve_id, parse_incident_ref, parse_ip
+from soc_bot.validators import ValidationError, parse_cve_id, parse_hostname, parse_incident_ref, parse_ip
 
 from . import pagecontext
 from .answers import pretty
@@ -64,6 +65,7 @@ log = logging.getLogger("soc_web")
 STATUSES = ("open", "new", "active", "closed", "all")
 CLOSE_LABELS = {"true_positive": "True positive", "false_positive": "False positive", "benign": "Benign"}
 MAX_HUNT_ROWS = 100
+MAX_VULN_ROWS = 200  # CVEs shown on the Vulnerabilities page; the count above the table says how many there are
 AUDIT_PAGE = 50
 AUDIT_MERGE_CAP = 200  # most entries read from each side when merging the console's log with the bot's
 ORDER_LABELS = {"newest": "Newest first", "oldest": "Oldest first", "updated": "Recently updated",
@@ -182,9 +184,10 @@ def audit_query(args: Any) -> tuple[dict[str, str], bool, int]:
 CONTEXT_TIERS = {
     "dashboard": Permission.VIEWER, "incidents": Permission.READ, "incident": Permission.READ,
     "hunt": Permission.READ, "enrich_page": Permission.READ, "enrich_ip": Permission.READ,
-    "enrich_cve": Permission.READ, "audit_view": Permission.ADMIN,
+    "enrich_cve": Permission.READ, "vulns_page": Permission.READ, "audit_view": Permission.ADMIN,
 }
-PAGE_NAMES = {"enrich_page": "enrich page", "enrich_ip": "enrich page", "enrich_cve": "enrich page", "hunt": "hunt page"}
+PAGE_NAMES = {"enrich_page": "enrich page", "enrich_ip": "enrich page", "enrich_cve": "enrich page", "hunt": "hunt page",
+              "vulns_page": "vulnerabilities page"}
 
 
 def chat_dict(chat: Chat) -> dict[str, Any]:
@@ -559,6 +562,27 @@ def create_app(web: WebSettings, backends: Backends, users: UserStore) -> Flask:
             return back(incident_id)
         return enrich_response(inc.src_ip, inc.id)
 
+    @app.get("/vulns")
+    @needs(Permission.READ)
+    def vulns_page():
+        """Known vulnerabilities of one host from its latest Trivy scan (Splunk index `vulns`). Read-only: the host is
+        validated and only fills a fixed search, never SPL."""
+        host_text = request.args.get("host", "").strip()[:253]
+        report = None
+        if host_text:
+            try:
+                host = parse_hostname(host_text)
+                if backends.splunk is None:
+                    raise NotConfiguredError("Splunk is not configured (SPLUNK_URL / SPLUNK_TOKEN).")
+                report = call(vuln_scan.lookup(backends.splunk, host), timeout=60)
+                audit("vulns.lookup", report.host, priority=report.priority)
+                recent_results.put(g.user.id, g.user.tier, "vulns", pagecontext.vulns(report))
+            except HANDLED as exc:
+                flash(explain(exc), "error")
+        groups = report.grouped() if report else []
+        return render_template("vulns.html", host=host_text, report=report, groups=groups[:MAX_VULN_ROWS],
+                               group_total=len(groups), stale=bool(report and vuln_scan.is_stale(report)))
+
     @app.get("/heartbeat.json")
     @needs(Permission.READ)
     def heartbeat_json():
@@ -736,6 +760,8 @@ def create_app(web: WebSettings, backends: Backends, users: UserStore) -> Flask:
                 return recent_results.get(g.user.id, tier, "hunt") or pagecontext.only_name(PAGE_NAMES[endpoint])
             if endpoint in ("enrich_page", "enrich_ip", "enrich_cve"):
                 return recent_results.get(g.user.id, tier, "enrich") or pagecontext.only_name(PAGE_NAMES[endpoint])
+            if endpoint == "vulns_page":
+                return recent_results.get(g.user.id, tier, "vulns") or pagecontext.only_name(PAGE_NAMES[endpoint])
             if endpoint == "audit_view":
                 filters, denied_only, page = audit_query(query)
                 found, total, _ = audit_entries(filters, denied_only, page)

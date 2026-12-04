@@ -129,6 +129,15 @@ To check the result, use a TCP connection, not ping: from `soc-attacker`, `nc -z
 3. Shut `soc-attacker` and `soc-victim` down from inside with `sudo poweroff` and wait for the window to close. For `soc-siem`, prefer **Close, Save the machine state** in VirtualBox: it resumes in seconds with Splunk already running, instead of the 10 to 15 minute cold start. Make sure the host disk has about 20 GB free.
 4. Unplugging or sleeping the laptop with VMs running can corrupt a guest; shut down first.
 
+## Vulnerability scans
+
+`soc-victim` runs Trivy every night at 03:15 (`/etc/cron.d/soc-vuln-scan`). The scan takes a few minutes and writes one line per fixable CVE plus one summary line to `/var/log/soc-vulns/findings.ndjson`; Filebeat and Logstash ship it to Splunk index `vulns`. Install steps are in [infra/vuln/README.md](../infra/vuln/README.md).
+
+- **Run one now:** `sudo soc-vuln-scan` on the victim. The last line it prints is the summary (total CVEs, how many have a fix, how many do not).
+- **Check the result:** `/vulns soc-victim` in Discord, or the Vulnerabilities page in the console. Both read the newest scan only; a scan older than three days is marked old, which usually means the nightly job or Filebeat stopped.
+- **Index size:** every scan adds a full copy of the findings (about 900 lines for the stock Ubuntu 24.04 victim), so the index grows slowly. Searches always use the latest scan per host. Add a logrotate rule for the file on the victim if the lab runs for months.
+- **Patching shows up on the next scan.** After `sudo apt upgrade` on the victim, run `sudo soc-vuln-scan` and the fixable count drops. A reboot is needed for a new kernel to count.
+
 ## Snapshots
 
 A snapshot is a saved state of a VM that you can return to. Take one before anything risky: a fresh install, a large package install, or a containment test that cuts the host off from the network.

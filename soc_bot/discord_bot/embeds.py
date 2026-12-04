@@ -203,11 +203,15 @@ def vuln_report(report: VulnReport, stale: bool = False) -> discord.Embed:
         if severities:
             embed.add_field(name="Fixable by severity", value=severities, inline=False)
         if report.findings:
+            groups = report.grouped()
+            embed.add_field(name="Distinct CVEs with a fix", value=f"{len(groups)}")
             lines = []
-            for f in report.findings[:VULN_TOP]:
-                score = f" CVSS {f.cvss:.1f}" if f.cvss is not None else ""
-                lines.append(f"**{md(f.cve, 20)}** {md(f.severity.title(), 10)}{score} - {md(f.package, 40)} to {md(f.fixed or 'n/a', 40)}")
-            more = len(report.findings) - VULN_TOP
+            for g in groups[:VULN_TOP]:
+                score = f" CVSS {g.cvss:.1f}" if g.cvss is not None else ""
+                extra = f" +{len(g.packages) - 1} more" if len(g.packages) > 1 else ""
+                fixed = g.fixed[0] if len(g.fixed) == 1 else ("newer versions" if g.fixed else "n/a")
+                lines.append(f"**{md(g.cve, 20)}** {md(g.severity.title(), 10)}{score} - {md(g.packages[0], 40)}{extra} to {md(fixed, 40)}")
+            more = len(groups) - VULN_TOP
             if more > 0:
                 lines.append(f"...and {more} more")
             embed.add_field(name="Most severe fixes pending", value=_t("\n".join(lines), 1024), inline=False)

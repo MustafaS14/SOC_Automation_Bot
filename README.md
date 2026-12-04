@@ -43,6 +43,7 @@ To rebuild the lab and the bot from scratch, follow the documents in this order:
 | **Triage** | List, show, comment on and close incidents (`true_positive`, `false_positive`, `benign`) |
 | **Hunting** | `/hunt` runs predefined read-only SPL templates through the Splunk REST API. Chat input only fills validated parameters. The host and IP hunts show the readable command of each audit event, including commands auditd writes as hex (`sh -c <hex>`) |
 | **Enrichment** | IP reputation from AbuseIPDB and VirusTotal. Private IPs are never sent to third parties. A failed lookup yields an `Incomplete` verdict, never `Clean`. `Malicious` needs AbuseIPDB score 75 or more, or 5 or more VirusTotal engines; `Suspicious` needs score 25 or more, 3 or more malicious engines, or 5 or more suspicious engines (one engine alone is treated as noise) |
+| **Vulnerability scans** | Trivy scans `soc-victim` every night and ships the fixable CVEs of its installed packages to Splunk index `vulns` (setup in [infra/vuln/](infra/vuln/README.md)). `/vulns <host>` and the console's Vulnerabilities page show the latest scan, one row per CVE; a new alert's first response adds one line about the host. A listed CVE means the package is affected, not that it can be exploited, and a failed search reads as Incomplete, never as nothing found |
 | **Containment** | Isolate or release a host over SSH as a restricted `responder` user that may only run two sudoers-listed scripts |
 | **RBAC** | Three role tiers (READ, TRIAGE, RESPONSE) mapped to Discord role IDs, plus a required channel allow-list |
 | **Safety rails** | Confirmation buttons only the requester can press, an isolation deny-list, an SSH host allow-list, strict input validation |
@@ -94,6 +95,7 @@ soc_bot/
 ├── audit.py               # JSON Lines audit logger
 ├── models.py              # Incident, Comment, IsolationResult, IpReport
 ├── hunts.py               # predefined SPL templates and parameter validation
+├── vulns.py               # latest Trivy scan of a host from Splunk index `vulns`
 ├── webhook.py             # Splunk alert receiver (aiohttp)
 ├── store/incidents.py     # SQLite incident store
 ├── clients/
@@ -101,6 +103,7 @@ soc_bot/
 │   ├── splunk.py          # REST search client and HEC audit forwarder
 │   ├── ssh_response.py    # asyncssh isolation with a fixed command set
 │   ├── enrichment.py      # AbuseIPDB + VirusTotal
+│   ├── cve.py             # NVD + CISA exploited list + FIRST EPSS
 │   └── mock.py            # in-memory fakes for demo mode
 └── discord_bot/
     ├── bot.py             # SocBot: wiring, webhook server, error handling, audit
@@ -111,6 +114,7 @@ soc_bot/
     └── cogs/              # incidents, enrichment, hunt, response, general
 infra/
 ├── auditd/soc.rules       # victim auditd rule
+├── vuln/                  # nightly Trivy scan on the victim and its JSON flattener
 └── responder/             # soc-isolate, soc-unisolate, soc-gate, sudoers entry, setup README
 tests/                     # pytest: commands and buttons, store, webhook, clients, RBAC, validators, config
 ```
@@ -189,7 +193,7 @@ Example audit entry:
 - **Input limits:** 64 KB body limit, and every field is validated and truncated before it is stored.
 - **Rate limit:** authenticated requests are limited to `WEBHOOK_RATE_LIMIT` per minute (default 30, all senders combined); extra requests get `429`. Requests with a wrong secret are rejected with `401` and do not use up the budget.
 - **Repeats:** an alert with the same rule, host and source address as an incident that is still open, and touched within `WEBHOOK_DEDUP_SECONDS` (default 3600, `0` turns it off), is not a new incident. It is added to the open one as a comment and a repeat count, no new card is posted, and the answer is `200` with `"merged": true` instead of `201`.
-- **First response:** a new incident whose severity is in `FIRST_RESPONSE_SEVERITIES` (default `High,Medium`, empty turns it off) gets read-only lookups without anyone asking: the host and source-IP hunts for the last hour and the IP enrichment (private addresses are never sent out). The result is posted under the alert, added as a comment from `first-response`, and audited as `auto.first_response`. It never isolates or changes anything, and a failed search is reported instead of blocking the alert. Repeats that fold into an open incident do not run it again.
+- **First response:** a new incident whose severity is in `FIRST_RESPONSE_SEVERITIES` (default `High,Medium`, empty turns it off) gets read-only lookups without anyone asking: the host and source-IP hunts for the last hour, the IP enrichment (private addresses are never sent out), any CVE IDs named in the alert, and one line with the host's latest vulnerability scan (context only). The result is posted under the alert, added as a comment from `first-response`, and audited as `auto.first_response`. It never isolates or changes anything, and a failed search is reported instead of blocking the alert. Repeats that fold into an open incident do not run it again.
 - **Housekeeping:** `python -m soc_bot close-stale --older-than 24h` closes incidents nobody has touched for that long, as benign, with a comment and an audit entry. Only New incidents unless you add `--include-active`; add `--dry-run` first to see the list. Run it from the bot's folder so it opens the same database.
 - **The limit is global.** Anyone holding a leaked secret can use up the whole budget and so delay real alerts. If the secret may have leaked, rotate `WEBHOOK_SECRET` and update the Splunk alert action (or the proxy that adds the header) to send the new value.
 - **Network exposure:** the receiver binds to `127.0.0.1` by default. Keep it there or on a private lab network. Anything wider sends the secret in clear text over plain HTTP, so it needs TLS (for example a reverse proxy) or a network you trust.

@@ -508,6 +508,9 @@ The lab was started from cold with the one-command scripts (Splunk took about 20
 - Path: `findings.ndjson` -> Filebeat (`soc-vulns` input) -> Logstash (sourcetype `trivy:vuln`, index `vulns`) -> Splunk HEC. Two traps on the way: the HEC token must list `vulns` as an allowed index, and the Logstash index must be set with `update`, not `add_field` (that makes an array and Splunk answers "Incorrect index"). Live check: 906 events (904 findings plus the summary, twice after two scans).
 - `/vulns <host> [incident]` reads the latest scan of the host (READ tier, audited as `vulns.lookup`, recorded on the incident if one is given). High-severity first-response cards gain a "Known vulnerabilities on the host" line, always labelled as context. A failed search shows as Incomplete, never as "nothing found"; a scan older than three days is marked old.
 - Each nightly scan adds a full copy of the findings, so searches take the latest scan per host (`eventstats max(scan_epoch)`).
+- First live `/vulns soc-victim` answered "Not scanned" although the index held 906 events. Cause: Splunk already extracts the JSON fields for sourcetype `trivy:vuln`, and `| spath` extracts them a second time, so every field held two values (`total: ["22648","22648"]`); `tonumber()` on that returns null and the scan time vanished. Fix: take `mvindex(field,0)` of every field, in the search and again in Python. Lesson: a search that returns rows but one empty field looks the same as no data, so check the raw rows (`| table _raw`, `stats count by type`) before blaming permissions.
+- Live result (2026-12-04): High fixes pending, 22,648 CVEs listed, 904 with a fix (125 high, 427 medium, 352 low), 21,744 with none yet. A kernel CVE is listed once per kernel package, so the card and the console page now group by CVE (one line per CVE with `+N more` packages).
+- The web console has a Vulnerabilities page (host box, facts and a table of fixable CVEs) next to Enrich.
 
 ## 26. Next
 

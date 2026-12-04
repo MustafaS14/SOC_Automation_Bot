@@ -85,11 +85,11 @@ Open `http://127.0.0.1:8000/login`. The status strip should say live, and the in
 
 ## 5. Optional: connect Splunk so the Hunt page works
 
-Hunt runs predefined, read-only searches in Splunk. The console talks to Splunk's management port (8089) with a token that can only search one index. Without this section the status strip says Splunk "not configured" and everything else still works.
+Hunt runs predefined, read-only searches in Splunk. The console talks to Splunk's management port (8089) with a token that can only search the `linux` and `vulns` indexes. Without this section the status strip says Splunk "not configured" and everything else still works.
 
 On soc-siem, check that Splunk publishes the management port (`docker ps` shows `0.0.0.0:8089->8089`). Then, in Splunk Web as an administrator:
 
-1. **Role.** Settings, Access controls, Roles, new role `soc_readonly`. Inherit from `user`, give it only the `search` capability, and allow only the `linux` index.
+1. **Role.** Settings, Access controls, Roles, new role `soc_readonly`. Inherit from `user`, give it only the `search` capability, and allow only the `linux` index and the `vulns` index (the vulnerability scan; without it the console's Vulnerabilities page says "No scan results", because Splunk hides an index the role may not read instead of refusing).
 2. **User.** Settings, Users, new user `soc_console` with only that role and a strong password kept in your password manager. Nobody logs in with it; it exists to own the token.
 3. **Token.** Settings, Tokens. Turn token authentication on if Splunk asks, then create a token for `soc_console` with a short expiry (30 days is a good start). Splunk shows it once, so copy it straight into the next step. A token is a long string, about 500 characters.
 
