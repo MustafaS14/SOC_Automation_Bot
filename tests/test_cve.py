@@ -229,9 +229,9 @@ async def test_cve_command_without_incident_and_with_junk(store):
 # --- EPSS wording ---
 
 @pytest.mark.parametrize("epss,percentile,text,rank", [
-    (0.94, 0.99, "94.0%", "99%"),
-    (0.99999, 0.99999, "99.9%", "99%"),
-    (1.0, 1.0, "100.0%", "100%"),
+    (0.94, 0.99, "94.0%", "99.0%"),
+    (0.99999, 0.99999, "99.9%", "99.9%"),
+    (1.0, 1.0, "100.0%", "99.9%"),
     (0.002, 0.3, "0.2%", "30%"),
     (0.57, 0.57, "57.0%", "57%"),
 ])
@@ -248,4 +248,4 @@ def test_epss_text_is_none_without_a_score():
 def test_card_never_says_above_100_percent():
     report = CveReport(cve_id="CVE-2021-44228", found=True, cvss_score=10.0, epss=0.99999, epss_percentile=0.99999)
     value = next(f.value for f in embeds.cve_report(report).fields if f.name.startswith("EPSS"))
-    assert "99.9%" in value and "above 99%" in value
+    assert "99.9%" in value and "above 99.9%" in value and "100%" not in value
