@@ -485,9 +485,18 @@ The lab was started from cold with the one-command scripts (Splunk took about 20
 - A second operation does not raise Masquerading again, because the rule matches the agent starting, not the operation.
 - Repeat folding looks like a missing card when you test twice inside an hour. Close the old incident first.
 
-## 23. Next
+## 23. The bot as a service (2026-12-04)
 
-- Install the `soc-bot-lab` systemd service on `soc-siem` (unit and scripts are in the repo; see [lab-operations.md](lab-operations.md)) and record the reboot test here.
+**In simple words.** The bot no longer has to be started by hand in tmux after every boot of `soc-siem`: systemd starts it and brings it back after a crash.
+
+- **What I added.** `infra/systemd/soc-bot-lab.service` runs `python -m soc_bot` as `soc-siem` from `~/SOC_Automation_Bot`, with its `.venv` and `.env`, and restarts it on failure (at most five times in two minutes). `start-siem.sh` and `stop-siem.sh` use the service when it is installed and fall back to tmux otherwise. Install steps are in [lab-operations.md](lab-operations.md); the hardened variant with a separate user and root-only credential files stays in `infra/systemd/` as the next step.
+- **Install.** After `daemon-reload` and `enable --now`, the service was `active (running)` and the bot logged in to Discord with its 7 slash commands synced.
+- **Boot test.** The VM booted at 11:44:31 and the journal shows the service started at 11:44:59, 28 seconds after boot and before I ran anything by hand, so the bot comes up on its own after a reboot (`journalctl -u soc-bot-lab -b`, compared with `uptime -s`).
+- **Cleaning up.** `python -m soc_bot close-stale --older-than 2h` closed the rehearsal incidents (#140 to #150) as benign, with audit entries; `--include-active` is needed for incidents that were acknowledged, such as the old test incidents #1, #2, #4, #16 and #113.
+- **Harmless warnings.** The log lines about `PyNaCl` and `davey` only mean Discord voice is not installed; the bot does not use voice.
+
+## 24. Next
+
 - Put the alert throttle back to its normal value (30 minutes) after demos.
 - Add CVE integration: a `/cve` lookup (NVD and CISA KEV), then CVE context on cards, then a vulnerability scan of the lab VMs; details in [roadmap.md](roadmap.md).
 - Richer cards: show the commands and techniques on the Discord card (the Discovery search already returns `what` and `commands`; the bot reads only `host`, `src_ip`, `severity`).
