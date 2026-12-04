@@ -44,7 +44,7 @@ from soc_bot.rbac import Permission
 from soc_bot.models import TECHNIQUE_RE
 from soc_bot.store import CLASSIFICATIONS, SEVERITIES
 from soc_bot.store.incidents import ORDERS
-from soc_bot.validators import ValidationError, parse_incident_ref, parse_ip
+from soc_bot.validators import ValidationError, parse_cve_id, parse_incident_ref, parse_ip
 
 from . import pagecontext
 from .answers import pretty
@@ -118,6 +118,8 @@ def build_timeline(inc: Any, acks: list[dict[str, Any]]) -> list[dict[str, Any]]
             kind, label = "closed", "Closed"
         elif c.body.startswith("IP enrichment "):
             kind, label = "enrich", "IP enrichment"
+        elif c.body.startswith("CVE lookup "):
+            kind, label = "enrich", "CVE lookup"
         else:
             kind, label = "comment", "Comment"
         events.append({"when": c.created, "kind": kind, "label": label, "who": c.author, "text": c.body})
@@ -180,9 +182,9 @@ def audit_query(args: Any) -> tuple[dict[str, str], bool, int]:
 CONTEXT_TIERS = {
     "dashboard": Permission.VIEWER, "incidents": Permission.READ, "incident": Permission.READ,
     "hunt": Permission.READ, "enrich_page": Permission.READ, "enrich_ip": Permission.READ,
-    "audit_view": Permission.ADMIN,
+    "enrich_cve": Permission.READ, "audit_view": Permission.ADMIN,
 }
-PAGE_NAMES = {"enrich_page": "enrich page", "enrich_ip": "enrich page", "hunt": "hunt page"}
+PAGE_NAMES = {"enrich_page": "enrich page", "enrich_ip": "enrich page", "enrich_cve": "enrich page", "hunt": "hunt page"}
 
 
 def chat_dict(chat: Chat) -> dict[str, Any]:
@@ -499,15 +501,40 @@ def create_app(web: WebSettings, backends: Backends, users: UserStore) -> Flask:
                 ))
             audit("enrich.ip", report.ip, verdict=report.verdict, incident=inc.id if inc else None)
             recent_results.put(g.user.id, g.user.tier, "enrich", pagecontext.enrichment(report))
-            return render_template("enrich.html", report=report, incident_id=inc.id if inc else None)
+            return render_template("enrich.html", report=report, cve=None, incident_id=inc.id if inc else None)
         except HANDLED as exc:
             flash(explain(exc), "error")
             return redirect(url_for("enrich_page") if not incident_id else url_for("incident", incident_id=incident_id))
 
+    def cve_response(cve_text: str, incident_id: int | None):
+        try:
+            cve_id = parse_cve_id(cve_text)
+            inc = call(store.get(incident_id)) if incident_id else None
+            report = call(backends.cve.lookup(cve_id))
+            if inc and not read_only:  # the note on the incident is a write, which remote mode does not do
+                call(store.add_comment(inc.id, author(), f"CVE lookup {report.cve_id}: {report.brief}"))
+            audit("enrich.cve", report.cve_id, priority=report.priority, incident=inc.id if inc else None)
+            recent_results.put(g.user.id, g.user.tier, "enrich", pagecontext.cve(report))
+            return render_template("enrich.html", report=None, cve=report, incident_id=inc.id if inc else None)
+        except HANDLED as exc:
+            flash(explain(exc), "error")
+            return redirect(url_for("enrich_page"))
+
     @app.get("/enrich")
     @needs(Permission.READ)
     def enrich_page():
-        return render_template("enrich.html", report=None, incident_id=None)
+        return render_template("enrich.html", report=None, cve=None, incident_id=None)
+
+    @app.post("/enrich/cve")
+    @needs(Permission.READ)
+    def enrich_cve():
+        ref = request.form.get("incident", "").strip()
+        try:
+            incident_id = parse_incident_ref(ref) if ref else None
+        except ValidationError as exc:
+            flash(str(exc), "error")
+            return redirect(url_for("enrich_page"))
+        return cve_response(request.form.get("cve", ""), incident_id)
 
     @app.post("/enrich")
     @needs(Permission.READ)
@@ -707,7 +734,7 @@ def create_app(web: WebSettings, backends: Backends, users: UserStore) -> Flask:
                 return pagecontext.incident(inc, build_timeline(inc, acks))
             if endpoint == "hunt":
                 return recent_results.get(g.user.id, tier, "hunt") or pagecontext.only_name(PAGE_NAMES[endpoint])
-            if endpoint in ("enrich_page", "enrich_ip"):
+            if endpoint in ("enrich_page", "enrich_ip", "enrich_cve"):
                 return recent_results.get(g.user.id, tier, "enrich") or pagecontext.only_name(PAGE_NAMES[endpoint])
             if endpoint == "audit_view":
                 filters, denied_only, page = audit_query(query)

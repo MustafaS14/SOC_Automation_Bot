@@ -495,10 +495,17 @@ The lab was started from cold with the one-command scripts (Splunk took about 20
 - **Cleaning up.** `python -m soc_bot close-stale --older-than 2h` closed the rehearsal incidents (#140 to #150) as benign, with audit entries; `--include-active` is needed for incidents that were acknowledged, such as the old test incidents #1, #2, #4, #16 and #113.
 - **Harmless warnings.** The log lines about `PyNaCl` and `davey` only mean Discord voice is not installed; the bot does not use voice.
 
-## 24. Next
+## 24. CVE lookup (2026-12-04)
+
+- Added a `/cve <id> [incident]` command, a CVE box on the console's Enrich tab and CVE context on first-response cards. Sources: NVD (description, CVSS, CISA exploited-in-the-wild flag) and FIRST EPSS; both are free and need no key (`NVD_API_KEY` is optional and only raises NVD's limit).
+- Priority: Known exploited, High, Medium, Low, Unrated, Not found, or Incomplete. A failed source always shows Incomplete, never a reassuring Low, and failures are not cached (results are cached for an hour).
+- First responses look up CVE IDs named in the incident's rule, description or hunt rows (up to three) and label them: a CVE named in the evidence does not show that the host is vulnerable.
+- Live test pending: run `/cve CVE-2021-44228` from Discord and the console box after deploying.
+
+## 25. Next
 
 - Put the alert throttle back to its normal value (30 minutes) after demos.
-- Add CVE integration: a `/cve` lookup (NVD and CISA KEV), then CVE context on cards, then a vulnerability scan of the lab VMs; details in [roadmap.md](roadmap.md).
+- Vulnerability scan of the lab VMs (Trivy or OpenVAS) so a host's card can say which known CVEs it carries; details in [roadmap.md](roadmap.md).
 - Richer cards: show the commands and techniques on the Discord card (the Discovery search already returns `what` and `commands`; the bot reads only `host`, `src_ip`, `severity`).
 - Connect the whole operation to the existing web UI and relay the Claude Code assistant to it.
 - A sturdier Masquerading search: check the real executable path, not the typed name `./splunkd`.

@@ -533,3 +533,5 @@ a.attack:hover { border-color: var(--cream); color: var(--cream); }
 .tl-tip-row b { color: var(--cream); min-width: 2ch; text-align: right; }
 .key { display: inline-block; width: 14px; height: 3px; border-radius: 2px; flex: none; }
 @media (max-width: 560px) { .tl-chip { padding: 8px 10px; } }
+.v-Known-exploited { color: var(--red); } .v-High { color: var(--orange); } .v-Medium { color: var(--orange); } .v-Low { color: var(--teal); }
+.v-Not-found, .v-Unrated { color: var(--cream); }

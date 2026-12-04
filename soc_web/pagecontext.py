@@ -94,6 +94,17 @@ def enrichment(report: Any) -> PageContext:
     return finish(f"enrichment of {report.ip}", lines)
 
 
+def cve(report: Any) -> PageContext:
+    lines = [f"CVE: {report.cve_id}", f"Priority: {report.priority}", f"Known to NVD: {report.found}",
+             f"CVSS: {report.cvss_score} {_line(report.cvss_severity or '')}".rstrip(),
+             f"On the CISA exploited list: {report.kev}", f"EPSS: {report.epss}",
+             f"Weakness: {_line(report.weakness or 'n/a')}"]
+    if report.description:
+        lines.append(f"Summary: {_line(report.description)[:400]}")
+    lines += [f"Note: {_line(e)}" for e in report.errors[:3]]
+    return finish(f"lookup of {report.cve_id}", lines)
+
+
 def audit_rows(rows: Sequence[Mapping[str, Any]], total: int, shown: Mapping[str, str]) -> PageContext:
     lines = [f"Audit entries matching: {total}", "Filters: " + (", ".join(f"{k}={v}" for k, v in shown.items()) or "none")]
     for r in list(rows)[:MAX_ROWS]:

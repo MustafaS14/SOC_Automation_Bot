@@ -139,6 +139,7 @@ class Settings:
     responder_hosts: dict[str, str] = field(default_factory=dict)
     abuseipdb_api_key: str | None = field(default=None, repr=False)
     virustotal_api_key: str | None = field(default=None, repr=False)
+    nvd_api_key: str | None = field(default=None, repr=False)
     audit_log_path: str = "audit.jsonl"
     log_level: str = "INFO"
     viewer_role_ids: frozenset[int] = frozenset()
@@ -187,6 +188,7 @@ class Settings:
             responder_hosts=_host_map("RESPONDER_HOSTS"),
             abuseipdb_api_key=secret("ABUSEIPDB_API_KEY") or None,
             virustotal_api_key=secret("VIRUSTOTAL_API_KEY") or None,
+            nvd_api_key=secret("NVD_API_KEY") or None,
             audit_log_path=os.getenv("AUDIT_LOG_PATH", "audit.jsonl"),
             log_level=os.getenv("LOG_LEVEL", "INFO").upper(),
             viewer_role_ids=_id_set("RBAC_VIEWER_ROLE_IDS"),

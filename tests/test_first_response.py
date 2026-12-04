@@ -7,7 +7,7 @@ from soc_bot import first_response
 from soc_bot.config import ConfigError, _severity_list
 from soc_bot.discord_bot import embeds
 from soc_bot.discord_bot.bot import SocBot
-from soc_bot.models import Incident, IpReport
+from soc_bot.models import CveReport, Incident, IpReport
 
 
 class FakeSplunk:
@@ -174,3 +174,38 @@ async def test_missing_splunk_is_stated_not_silent():
     assert not result.empty and result.notes
     assert "not configured" in first_response.summary(result)
     assert any(f.name == "Note" for f in embeds.first_response(7, result).fields)
+
+
+# --- CVE context ---
+
+class FakeCve:
+    def __init__(self, fail=False):
+        self.fail, self.calls = fail, []
+
+    async def lookup(self, value):
+        self.calls.append(value)
+        if self.fail:
+            raise RuntimeError("down")
+        return CveReport(cve_id=value, found=True, kev=True, cvss_score=10.0, cvss_severity="CRITICAL")
+
+
+async def test_cves_named_in_the_evidence_are_looked_up_with_a_caveat():
+    cve = FakeCve()
+    rows = [{"_time": "t", "_raw": "exploit CVE-2021-4034 run"}]
+    result = await first_response.run(
+        incident(rule="Possible CVE-2021-44228 abuse"), splunk=FakeSplunk(rows=rows), enrichment=None, cve=cve)
+    assert cve.calls == ["CVE-2021-44228", "CVE-2021-4034"] and len(result.cves) == 2
+    text = first_response.summary(result)
+    assert "CVE named in the evidence, CVE-2021-44228" in text and "does not show that the host is vulnerable" in text
+    assert "CVE named in the evidence" in str(embeds.first_response(incident(), result).to_dict())
+
+
+async def test_cve_lookup_failure_is_skipped_not_raised():
+    result = await first_response.run(
+        incident(rule="CVE-2021-44228"), splunk=FakeSplunk(), enrichment=None, cve=FakeCve(fail=True))
+    assert result.cves == []
+
+
+async def test_no_cve_client_means_no_cve_context():
+    result = await first_response.run(incident(rule="CVE-2021-44228"), splunk=FakeSplunk(), enrichment=None)
+    assert result.cves == []

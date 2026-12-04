@@ -107,6 +107,7 @@ Settings the console needs, in addition to the table in section 3:
 | `SPLUNK_TOKEN` | the read-only token |
 | `SPLUNK_VERIFY_TLS` | `false`, because the lab's Splunk uses a self-signed certificate |
 | `ABUSEIPDB_API_KEY`, `VIRUSTOTAL_API_KEY` | the same keys as in the bot's `.env`; without them the Enrich tab shows "No threat-intel API keys configured" |
+| `NVD_API_KEY` (optional) | raises NVD's rate limit for CVE lookups; the CVE box works without it |
 
 ### Audit entries in Splunk
 

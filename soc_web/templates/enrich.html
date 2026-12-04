@@ -29,4 +29,39 @@
   {% if incident_id %}<p>Recorded as a comment on <a href="{{ url_for('incident', incident_id=incident_id) }}">incident #{{ incident_id }}</a>.</p>{% endif %}
 </div>
 {% endif %}
+
+<h1>CVE lookup</h1>
+<div class="panel">
+  <form method="post" action="{{ url_for('enrich_cve') }}">{{ csrf() }}
+    <div class="row">
+      <div><label for="cve">CVE ID</label>
+        <input type="text" id="cve" name="cve" value="{{ cve.cve_id if cve else '' }}" placeholder="CVE-2021-44228" maxlength="20" required></div>
+      <div><label for="cve-incident">Record on incident (optional)</label>
+        <input type="text" id="cve-incident" name="incident" value="{{ incident_id if cve and incident_id else '' }}" maxlength="10"></div>
+    </div>
+    <button class="primary" type="submit">Look up</button>
+  </form>
+  <p class="muted">Public data from NVD, CISA and FIRST EPSS about the CVE itself. It does not say that any host in the lab is vulnerable. A failed lookup shows as Incomplete, never as Low.</p>
+</div>
+{% if cve %}
+<div class="panel">
+  <h2><a href="https://nvd.nist.gov/vuln/detail/{{ cve.cve_id }}" rel="noopener noreferrer">{{ cve.cve_id }}</a> <span class="badge v-{{ cve.priority|replace(' ', '-') }}">{{ cve.priority }}</span></h2>
+  {% if cve.found %}
+  <dl class="facts">
+    <dt>Severity</dt><dd>{% if cve.cvss_score is not none %}{{ '%.1f'|format(cve.cvss_score) }}{% if cve.cvss_severity %} {{ cve.cvss_severity }}{% endif %}{% if cve.cvss_version %} (CVSS {{ cve.cvss_version }}){% endif %}{% else %}n/a{% endif %}</dd>
+    <dt>EPSS (30 days)</dt><dd>{% if cve.epss is not none %}{{ '%.1f'|format(cve.epss * 100) }}% chance of exploitation{% if cve.epss_percentile is not none %}, above {{ '%.0f'|format(cve.epss_percentile * 100) }}% of CVEs{% endif %}{% else %}n/a{% endif %}</dd>
+    <dt>CISA exploited list</dt><dd>{% if cve.kev %}Yes{% if cve.kev_added %}, since {{ cve.kev_added[:10] }}{% endif %}{% if cve.kev_due %}, fix due {{ cve.kev_due[:10] }}{% endif %}{% if cve.kev_name %} ({{ cve.kev_name }}){% endif %}{% else %}Not listed{% endif %}</dd>
+    <dt>Weakness</dt><dd>{{ cve.weakness or 'n/a' }}</dd>
+    <dt>Published</dt><dd>{{ cve.published[:10] if cve.published else 'n/a' }}</dd>
+    <dt>Summary</dt><dd>{{ cve.description or 'n/a' }}</dd>
+    {% if cve.errors %}<dt>Problems</dt><dd>{{ cve.errors|join('; ') }}</dd>{% endif %}
+  </dl>
+  {% elif cve.errors %}
+  <p>The lookup did not complete: {{ cve.errors|join('; ') }}. Try again in a minute.</p>
+  {% else %}
+  <p>NVD has no record of this ID. It may be reserved, very new, or mistyped.</p>
+  {% endif %}
+  {% if incident_id %}<p>Recorded as a comment on <a href="{{ url_for('incident', incident_id=incident_id) }}">incident #{{ incident_id }}</a>.</p>{% endif %}
+</div>
+{% endif %}
 {% endblock %}

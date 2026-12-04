@@ -19,6 +19,7 @@ HELP_TEXT = """\
 `/incident list [status] [severity] [limit]` - list incidents
 `/incident show <incident>` - details + comments
 `/enrich <ip> [incident]` - AbuseIPDB / VirusTotal reputation
+`/cve <id> [incident]` - NVD, CISA exploited list and EPSS for a CVE
 `/hunt <template> [window] [target]` - predefined Splunk search
 
 **TRIAGE**

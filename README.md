@@ -56,6 +56,7 @@ To rebuild the lab and the bot from scratch, follow the documents in this order:
 | `/incident list [status] [severity] [limit]` | READ | SQLite store |
 | `/incident show <incident>` | READ | SQLite store (details and last comments) |
 | `/enrich <ip> [incident]` | READ | AbuseIPDB, VirusTotal; result added as an incident comment if linked |
+| `/cve <id> [incident]` | READ | NVD description and CVSS, CISA exploited-in-the-wild flag and FIRST EPSS; no key needed; result added as an incident comment if linked |
 | `/hunt <template> [window] [target]` | READ | Splunk REST `:8089`, `services/search/jobs/export` |
 | `/incident comment <incident> <message>` | TRIAGE | SQLite store |
 | `/incident close <incident> <classification> <comment>` | TRIAGE | SQLite store |

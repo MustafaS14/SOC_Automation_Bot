@@ -11,9 +11,9 @@ import hashlib
 from datetime import datetime, timezone
 from typing import ClassVar
 
-from ..models import IpReport, IsolationResult
+from ..models import CveReport, IpReport, IsolationResult
 from ..store import IncidentStore
-from ..validators import is_public_ip, parse_ip
+from ..validators import is_public_ip, parse_cve_id, parse_ip
 from .base import APIError
 from .ssh_response import SshResponseClient
 
@@ -124,4 +124,46 @@ class MockEnrichmentClient:
                          "vt_suspicious": 0, "vt_harmless": 60, "as_owner": "MOCK-AS"}
         for key, val in known.items():
             setattr(report, key, val)
+        return report
+
+
+class MockCveClient:
+    """A few well-known CVEs with sample data (approximate, for demos only); every other ID is reported as not found."""
+
+    _KNOWN: ClassVar[dict[str, dict]] = {
+        "CVE-2021-44228": {
+            "description": "[MOCK] Apache Log4j2 JNDI features do not protect against attacker-controlled LDAP and "
+                           "other JNDI related endpoints (Log4Shell), allowing remote code execution.",
+            "cvss_score": 10.0, "cvss_severity": "CRITICAL", "cvss_version": "3.1", "published": "2021-12-10",
+            "weakness": "CWE-502", "kev": True, "kev_added": "2021-12-10", "kev_due": "2021-12-24",
+            "kev_name": "Apache Log4j2 Remote Code Execution Vulnerability", "epss": 0.94, "epss_percentile": 0.999,
+        },
+        "CVE-2021-4034": {
+            "description": "[MOCK] A local privilege escalation in polkit's pkexec (PwnKit): a local user can gain "
+                           "root on a default Linux install.",
+            "cvss_score": 7.8, "cvss_severity": "HIGH", "cvss_version": "3.1", "published": "2022-01-28",
+            "weakness": "CWE-787", "kev": True, "kev_added": "2022-06-27", "kev_due": "2022-07-18",
+            "kev_name": "Polkit pkexec Out-of-Bounds Read and Write Vulnerability", "epss": 0.9,
+            "epss_percentile": 0.99,
+        },
+        "CVE-2014-0160": {
+            "description": "[MOCK] The TLS heartbeat extension in OpenSSL leaks process memory (Heartbleed).",
+            "cvss_score": 7.5, "cvss_severity": "HIGH", "cvss_version": "3.1", "published": "2014-04-07",
+            "weakness": "CWE-125", "kev": False, "epss": 0.9, "epss_percentile": 0.99,
+        },
+        "CVE-2019-0001": {
+            "description": "[MOCK] Sample low-impact finding used to show a Low priority.",
+            "cvss_score": 3.1, "cvss_severity": "LOW", "cvss_version": "3.1", "published": "2019-01-01",
+            "weakness": "CWE-200", "kev": False, "epss": 0.002, "epss_percentile": 0.3,
+        },
+    }
+
+    async def lookup(self, value: str) -> CveReport:
+        await asyncio.sleep(0.4)
+        report = CveReport(cve_id=parse_cve_id(value))
+        known = self._KNOWN.get(report.cve_id)
+        if known is not None:
+            report.found = True
+            for key, val in known.items():
+                setattr(report, key, val)
         return report
