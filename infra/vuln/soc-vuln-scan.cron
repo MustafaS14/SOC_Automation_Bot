@@ -1,0 +1,3 @@
+# Nightly vulnerability scan of the victim's packages (Trivy). Filebeat ships the result to Splunk index `vulns`.
+# Install on the victim:  sudo cp soc-vuln-scan.cron /etc/cron.d/soc-vuln-scan && sudo chmod 644 /etc/cron.d/soc-vuln-scan
+15 3 * * * root /usr/local/bin/soc-vuln-scan >> /var/log/soc-vulns/scan.log 2>&1
