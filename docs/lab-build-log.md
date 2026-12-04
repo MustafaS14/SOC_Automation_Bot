@@ -502,10 +502,17 @@ The lab was started from cold with the one-command scripts (Splunk took about 20
 - First responses look up CVE IDs named in the incident's rule, description or hunt rows (up to three) and label them: a CVE named in the evidence does not show that the host is vulnerable.
 - Live test (2026-12-04): after `git pull` and `sudo systemctl restart soc-bot-lab` on `soc-siem`, `/cve CVE-2021-44228` in Discord returned priority Known exploited, CVSS 3.1 10.0 CRITICAL, EPSS at the top of the scale, listed by CISA since 2021-12-10 (fix due 2021-12-24), with the footer saying it does not show that any host is vulnerable. `soc-siem` reaches NVD and FIRST without a key. The console box and a first-response card with a CVE in the rule are still to be tried.
 
-## 25. Next
+## 25. Vulnerability scans (2026-12-04)
+
+- Trivy runs nightly on `soc-victim` (`infra/vuln/soc-vuln-scan`, cron 03:15, OS packages only, 30 minute timeout). Ubuntu 24.04.5 lists 22,648 CVEs, of which only 904 have a fix, so only the fixable ones are shipped as events; one summary event per scan keeps the full counts (22,648 total, 904 fixable, 21,744 with no fix yet).
+- Path: `findings.ndjson` -> Filebeat (`soc-vulns` input) -> Logstash (sourcetype `trivy:vuln`, index `vulns`) -> Splunk HEC. Two traps on the way: the HEC token must list `vulns` as an allowed index, and the Logstash index must be set with `update`, not `add_field` (that makes an array and Splunk answers "Incorrect index"). Live check: 906 events (904 findings plus the summary, twice after two scans).
+- `/vulns <host> [incident]` reads the latest scan of the host (READ tier, audited as `vulns.lookup`, recorded on the incident if one is given). High-severity first-response cards gain a "Known vulnerabilities on the host" line, always labelled as context. A failed search shows as Incomplete, never as "nothing found"; a scan older than three days is marked old.
+- Each nightly scan adds a full copy of the findings, so searches take the latest scan per host (`eventstats max(scan_epoch)`).
+
+## 26. Next
 
 - Put the alert throttle back to its normal value (30 minutes) after demos.
-- Vulnerability scan of the lab VMs (Trivy or OpenVAS) so a host's card can say which known CVEs it carries; details in [roadmap.md](roadmap.md).
+- Vulnerabilities page in the web console, and scanning the other VMs; details in [roadmap.md](roadmap.md).
 - Richer cards: show the commands and techniques on the Discord card (the Discovery search already returns `what` and `commands`; the bot reads only `host`, `src_ip`, `severity`).
 - Connect the whole operation to the existing web UI and relay the Claude Code assistant to it.
 - A sturdier Masquerading search: check the real executable path, not the typed name `./splunkd`.

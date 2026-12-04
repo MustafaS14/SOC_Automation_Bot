@@ -6,7 +6,7 @@ from typing import Any
 import discord
 from discord.utils import escape_markdown, format_dt
 
-from ..models import CveReport, Incident, IpReport, IsolationResult
+from ..models import CveReport, Incident, IpReport, IsolationResult, VulnReport
 
 SEVERITY_COLORS = {
     "High": discord.Color.red(),
@@ -170,6 +170,53 @@ def cve_report(report: CveReport) -> discord.Embed:
     return embed
 
 
+VULN_COLORS = {
+    "Critical fixes pending": discord.Color.red(),
+    "High fixes pending": discord.Color.orange(),
+    "Fixes pending": discord.Color.gold(),
+    "No fixable CVEs": discord.Color.green(),
+}
+VULN_TOP = 8
+
+
+def vuln_report(report: VulnReport, stale: bool = False) -> discord.Embed:
+    embed = discord.Embed(
+        title=f"Vulnerability scan - {md(report.host, 100)}",
+        description=f"Priority: **{report.priority}**",
+        color=VULN_COLORS.get(report.priority, discord.Color.light_grey()),
+    )
+    if not report.scanned:
+        if not report.errors:
+            embed.add_field(
+                name="Note",
+                value="No scan results in the last 30 days. The host may not be scanned, or the name is mistyped.",
+                inline=False,
+            )
+    else:
+        if report.scan_time:
+            when = format_dt(report.scan_time, "R")
+            embed.add_field(name="Last scan", value=when + (" (old, may be out of date)" if stale else ""))
+        embed.add_field(name="CVEs listed", value=f"{report.total}")
+        embed.add_field(name="With a fix available", value=f"{report.fixable}")
+        embed.add_field(name="No fix yet", value=f"{report.unfixed}")
+        severities = ", ".join(f"{report.count(s)} {s.lower()}" for s in ("CRITICAL", "HIGH", "MEDIUM", "LOW") if report.count(s))
+        if severities:
+            embed.add_field(name="Fixable by severity", value=severities, inline=False)
+        if report.findings:
+            lines = []
+            for f in report.findings[:VULN_TOP]:
+                score = f" CVSS {f.cvss:.1f}" if f.cvss is not None else ""
+                lines.append(f"**{md(f.cve, 20)}** {md(f.severity.title(), 10)}{score} - {md(f.package, 40)} to {md(f.fixed or 'n/a', 40)}")
+            more = len(report.findings) - VULN_TOP
+            if more > 0:
+                lines.append(f"...and {more} more")
+            embed.add_field(name="Most severe fixes pending", value=_t("\n".join(lines), 1024), inline=False)
+    if report.errors:
+        embed.add_field(name="Warnings", value=md("; ".join(report.errors)), inline=False)
+    embed.set_footer(text="From the last Trivy scan. A listed CVE means the package is affected, not that it can be exploited here.")
+    return embed
+
+
 def close_confirm(incident: Incident, label: str, comment: str) -> discord.Embed:
     embed = discord.Embed(
         title=f"Close incident #{incident.id}?",
@@ -276,6 +323,10 @@ def first_response(incident_id: int, result: Any) -> discord.Embed:
         lines = [f"**{found.cve_id}** - {md(found.brief, 120)}" for found in result.cves]
         lines.append("Context only: a CVE named in the evidence does not show that the host is vulnerable.")
         embed.add_field(name="CVE named in the evidence", value=_t("\n".join(lines), 1000), inline=False)
+    vulns = getattr(result, "vulns", None)
+    if vulns is not None:
+        text = f"{md(vulns.host, 60)}: {md(vulns.brief, 200)}. Context only, from the last scan; it does not show that the alert relates to any of them."
+        embed.add_field(name="Known vulnerabilities on the host", value=_t(text, 1000), inline=False)
     embed.set_footer(text="Automatic and read-only. A person decides and acts.")
     return embed
 
