@@ -1,0 +1,28 @@
+#!/bin/bash
+# Scan this host's installed packages for known CVEs with Trivy and append the findings to a log that Filebeat ships.
+# Install on the victim: see README.md in this folder. Runs as root (cron or by hand): sudo soc-vuln-scan
+set -euo pipefail
+
+OUT_DIR=/var/log/soc-vulns
+OUT="$OUT_DIR/findings.ndjson"
+FLATTEN="${SOC_VULN_FLATTEN:-/usr/local/lib/soc-vuln/flatten.py}"
+HOST="$(hostname -s)"
+NOW="$(date +%s)"
+TMP="$(mktemp)"
+trap 'rm -f "$TMP"' EXIT
+
+command -v trivy >/dev/null || { echo "trivy is not installed (see infra/vuln/README.md)" >&2; exit 1; }
+[ -f "$FLATTEN" ] || { echo "Missing $FLATTEN" >&2; exit 1; }
+
+mkdir -p "$OUT_DIR"
+chmod 755 "$OUT_DIR"
+
+# Packages only (no secrets or misconfiguration checks) and not the virtual file systems.
+trivy rootfs --scanners vuln --format json --quiet \
+  --skip-dirs /proc --skip-dirs /sys --skip-dirs /dev --skip-dirs /run --skip-dirs /var/lib/docker \
+  --output "$TMP" /
+
+# Write the lines in one append, so Filebeat never reads half a scan.
+python3 "$FLATTEN" "$TMP" "$HOST" "$NOW" >> "$OUT"
+chmod 644 "$OUT"
+echo "Scan $NOW for $HOST written to $OUT: $(tail -n 1 "$OUT")"
