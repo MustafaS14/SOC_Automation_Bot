@@ -49,7 +49,7 @@
   {% if cve.found %}
   <dl class="facts">
     <dt>Severity</dt><dd>{% if cve.cvss_score is not none %}{{ '%.1f'|format(cve.cvss_score) }}{% if cve.cvss_severity %} {{ cve.cvss_severity }}{% endif %}{% if cve.cvss_version %} (CVSS {{ cve.cvss_version }}){% endif %}{% else %}n/a{% endif %}</dd>
-    <dt>EPSS (30 days)</dt><dd>{% if cve.epss is not none %}{{ '%.1f'|format(cve.epss * 100) }}% chance of exploitation{% if cve.epss_percentile is not none %}, above {{ '%.0f'|format(cve.epss_percentile * 100) }}% of CVEs{% endif %}{% else %}n/a{% endif %}</dd>
+    <dt>EPSS (30 days)</dt><dd>{% if cve.epss is not none %}{{ cve.epss_text }} chance of exploitation{% if cve.epss_percentile is not none %}, above {{ cve.percentile_text }} of CVEs{% endif %}{% else %}n/a{% endif %}</dd>
     <dt>CISA exploited list</dt><dd>{% if cve.kev %}Yes{% if cve.kev_added %}, since {{ cve.kev_added[:10] }}{% endif %}{% if cve.kev_due %}, fix due {{ cve.kev_due[:10] }}{% endif %}{% if cve.kev_name %} ({{ cve.kev_name }}){% endif %}{% else %}Not listed{% endif %}</dd>
     <dt>Weakness</dt><dd>{{ cve.weakness or 'n/a' }}</dd>
     <dt>Published</dt><dd>{{ cve.published[:10] if cve.published else 'n/a' }}</dd>

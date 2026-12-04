@@ -148,8 +148,8 @@ def cve_report(report: CveReport) -> discord.Embed:
             version = f" (CVSS {report.cvss_version})" if report.cvss_version else ""
             embed.add_field(name="Severity", value=md(f"{report.cvss_score:.1f}{severity}{version}", 100))
         if report.epss is not None:
-            where = f", above {report.epss_percentile * 100:.0f}% of CVEs" if report.epss_percentile is not None else ""
-            embed.add_field(name="EPSS (30 days)", value=md(f"{report.epss * 100:.1f}% chance of exploitation{where}", 200))
+            where = f", above {report.percentile_text} of CVEs" if report.epss_percentile is not None else ""
+            embed.add_field(name="EPSS (30 days)", value=md(f"{report.epss_text} chance of exploitation{where}", 200))
         if report.kev:
             due = f", fix due {report.kev_due[:10]}" if report.kev_due else ""
             added = f" since {report.kev_added[:10]}" if report.kev_added else ""

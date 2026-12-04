@@ -224,3 +224,28 @@ async def test_cve_command_without_incident_and_with_junk(store):
     with pytest.raises(ValidationError):
         await cog.cve.callback(cog, make_interaction(), cve_id="junk", incident=None)
     bot.cve.lookup.assert_awaited_once()
+
+
+# --- EPSS wording ---
+
+@pytest.mark.parametrize("epss,percentile,text,rank", [
+    (0.94, 0.99, "94.0%", "99%"),
+    (0.99999, 0.99999, "99.9%", "99%"),
+    (1.0, 1.0, "100.0%", "100%"),
+    (0.002, 0.3, "0.2%", "30%"),
+    (0.57, 0.57, "57.0%", "57%"),
+])
+def test_epss_is_rounded_down(epss, percentile, text, rank):
+    report = CveReport(cve_id="CVE-2021-44228", found=True, epss=epss, epss_percentile=percentile)
+    assert (report.epss_text, report.percentile_text) == (text, rank)
+
+
+def test_epss_text_is_none_without_a_score():
+    report = CveReport(cve_id="CVE-2021-44228", found=True)
+    assert report.epss_text is None and report.percentile_text is None
+
+
+def test_card_never_says_above_100_percent():
+    report = CveReport(cve_id="CVE-2021-44228", found=True, cvss_score=10.0, epss=0.99999, epss_percentile=0.99999)
+    value = next(f.value for f in embeds.cve_report(report).fields if f.name.startswith("EPSS"))
+    assert "99.9%" in value and "above 99%" in value
