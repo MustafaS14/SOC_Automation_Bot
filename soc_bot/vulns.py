@@ -22,31 +22,41 @@ WINDOW = "-30d"
 MAX_FINDINGS = 1000
 STALE_AFTER = 3 * 24 * 3600  # a scan older than this is reported as old, because it may no longer be true
 
-# The events are raw JSON lines, so spath reads the fields at search time (no props.conf needed).
+# The events are raw JSON lines. `spath` reads them at search time, but Splunk may already extract JSON fields for this
+# sourcetype, which leaves every field with two identical values (["22648","22648"]) and makes tonumber() return null.
+# Taking the first value of each field works whether the fields were extracted once or twice.
+_FIRST = "type=mvindex(type,0)"
 SUMMARY_SPL = (
-    'search index=vulns host="{host}" | spath | where type="summary"'
-    " | eval scan_epoch=tonumber(scan_epoch) | sort 0 - scan_epoch | head 1"
+    'search index=vulns host="{host}" | spath | eval ' + _FIRST + ' | where type="summary"'
+    " | eval scan_epoch=tonumber(mvindex(scan_epoch,0)), total=mvindex(total,0), fixable=mvindex(fixable,0),"
+    " unfixed=mvindex(unfixed,0) | sort 0 - scan_epoch | head 1"
     " | table scan_epoch total fixable unfixed"
 )
 FINDINGS_SPL = (
-    'search index=vulns host="{host}" | spath | where type="finding"'
-    " | eval scan_epoch=tonumber(scan_epoch), cvss=tonumber(cvss)"
+    'search index=vulns host="{host}" | spath | eval ' + _FIRST + ' | where type="finding"'
+    " | eval scan_epoch=tonumber(mvindex(scan_epoch,0)), cvss=tonumber(mvindex(cvss,0)), cve=mvindex(cve,0),"
+    " package=mvindex(package,0), installed=mvindex(installed,0), fixed=mvindex(fixed,0), severity=mvindex(severity,0)"
     " | eventstats max(scan_epoch) as latest | where scan_epoch=latest"
     ' | eval rank=case(severity="CRITICAL",0,severity="HIGH",1,severity="MEDIUM",2,severity="LOW",3,true(),4)'
     " | sort 0 rank - cvss | head " + str(MAX_FINDINGS) + " | table cve package installed fixed severity cvss"
 )
 
 
+def _one(value: Any) -> Any:
+    """A search result field can come back as a list when Splunk extracted it twice; use the first value."""
+    return value[0] if isinstance(value, list) and value else value
+
+
 def _int(value: Any) -> int:
     try:
-        return int(float(value))
+        return int(float(_one(value)))
     except (TypeError, ValueError):
         return 0
 
 
 def _float(value: Any) -> float | None:
     try:
-        return float(value)
+        return float(_one(value))
     except (TypeError, ValueError):
         return None
 
@@ -54,7 +64,7 @@ def _float(value: Any) -> float | None:
 def apply_summary(report: VulnReport, rows: list[dict[str, Any]]) -> None:
     if not rows:
         return
-    row = rows[0]
+    row = {key: _one(value) for key, value in rows[0].items()}
     epoch = _int(row.get("scan_epoch"))
     report.scanned = epoch > 0
     report.scan_time = datetime.fromtimestamp(epoch, tz=timezone.utc) if epoch > 0 else None
@@ -63,6 +73,7 @@ def apply_summary(report: VulnReport, rows: list[dict[str, Any]]) -> None:
 
 def apply_findings(report: VulnReport, rows: list[dict[str, Any]]) -> None:
     for row in rows:
+        row = {key: _one(value) for key, value in row.items()}
         cve = str(row.get("cve") or "")
         if not cve.startswith("CVE-"):
             continue

@@ -82,6 +82,20 @@ def test_odd_rows_do_not_raise():
     assert not report.scanned and report.findings[0].severity == "UNKNOWN" and report.findings[0].fixed is None
 
 
+def test_rows_with_doubled_values_are_read_by_their_first_value():
+    # Splunk extracted the JSON fields twice, so every field arrives as a list of two identical values.
+    report = VulnReport(host="h")
+    vulns.apply_summary(report, [{"scan_epoch": [str(int(time.time()))] * 2, "total": ["22648"] * 2, "fixable": ["904"] * 2, "unfixed": ["21744"] * 2}])
+    vulns.apply_findings(report, [{"cve": ["CVE-2024-1"] * 2, "package": ["p"] * 2, "installed": ["1"] * 2, "fixed": ["2"] * 2, "severity": ["HIGH"] * 2, "cvss": ["7.5"] * 2}])
+    assert report.scanned and (report.total, report.fixable, report.unfixed) == (22648, 904, 21744)
+    assert report.findings == [VulnFinding("CVE-2024-1", "p", "1", "2", "HIGH", 7.5)]
+
+
+def test_the_searches_take_the_first_value_of_each_field():
+    for spl in (vulns.SUMMARY_SPL, vulns.FINDINGS_SPL):
+        assert "mvindex(scan_epoch,0)" in spl and "type=mvindex(type,0)" in spl
+
+
 def test_staleness():
     old = VulnReport(host="h", scanned=True, scan_time=datetime.fromtimestamp(time.time() - 5 * 86400, tz=timezone.utc))
     fresh = VulnReport(host="h", scanned=True, scan_time=datetime.now(timezone.utc))
