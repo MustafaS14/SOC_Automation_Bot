@@ -7,7 +7,9 @@ from discord import app_commands
 from discord.ext import commands
 
 from ...rbac import Permission
-from ...validators import parse_cve_id, parse_incident_ref, parse_ip
+from ... import vulns as vuln_scan
+from ...clients import NotConfiguredError
+from ...validators import parse_cve_id, parse_hostname, parse_incident_ref, parse_ip
 from .. import embeds
 from ..checks import require
 
@@ -48,6 +50,26 @@ class EnrichmentCog(commands.Cog):
             embed.set_footer(text=f"Recorded on incident #{inc.id}")
         await interaction.followup.send(embed=embed)
         await self.bot.audit(interaction, "enrich.cve", report.cve_id, "success", notify=False,
+                             priority=report.priority, incident=inc.id if inc else None)
+
+    @app_commands.command(name="vulns", description="Known vulnerabilities on a host, from its latest scan")
+    @app_commands.guild_only()
+    @app_commands.describe(host="Hostname, for example soc-victim", incident="Optional incident number to record the result on")
+    @require(Permission.READ)
+    async def vulns(self, interaction: discord.Interaction, host: str, incident: str | None = None) -> None:
+        name = parse_hostname(host)
+        ref = parse_incident_ref(incident) if incident else None
+        if self.bot.splunk is None:
+            raise NotConfiguredError("Splunk is not configured, so scan results cannot be read.")
+        await interaction.response.defer(thinking=True)
+        inc = await self.bot.store.get(ref) if ref else None
+        report = await vuln_scan.lookup(self.bot.splunk, name)
+        embed = embeds.vuln_report(report, stale=vuln_scan.is_stale(report))
+        if inc:
+            await self.bot.store.add_comment(inc.id, str(interaction.user), f"Vulnerability scan {report.host}: {report.brief}")
+            embed.set_footer(text=f"Recorded on incident #{inc.id}")
+        await interaction.followup.send(embed=embed)
+        await self.bot.audit(interaction, "vulns.lookup", report.host, "success", notify=False,
                              priority=report.priority, incident=inc.id if inc else None)
 
     async def enrich_ip(self, interaction: discord.Interaction, ip: str, incident_id: int | None) -> None:

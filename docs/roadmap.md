@@ -43,7 +43,7 @@ Still to do:
 - A Windows victim with Sysmon, since most enterprise attacks target Windows.
 - Network telemetry with Suricata or Zeek on the host-only network, to see the command-and-control traffic.
 - A runbook per alert type: what an analyst checks and when to isolate.
-- A vulnerability scan of the lab VMs (Trivy or OpenVAS), shipped to Splunk as its own index, so a host's card can say how many known CVEs it carries and which are on the CISA exploited list. This needs the CVE lookup above first.
+- ~~A vulnerability scan of the lab VMs~~ **Done for `soc-victim`** (Trivy nightly, shipped to Splunk index `vulns`, `/vulns <host>`, a line on first-response cards). **Still open**: a Vulnerabilities page in the web console, scanning the other VMs, and marking which fixable CVEs are on the CISA exploited list.
 - Running the bot as a service is **done for the lab** (`soc-bot-lab.service`, see [lab-operations.md](lab-operations.md)); still open: database backups, token rotation, TLS between Splunk and the bot, and moving the secrets from `.env` to the credential files of the hardened unit.
 
 ## Known gaps to close along the way

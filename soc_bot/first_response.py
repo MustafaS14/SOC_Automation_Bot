@@ -11,8 +11,9 @@ import logging
 from dataclasses import dataclass, field
 from typing import Any
 
+from . import vulns as vuln_scan
 from .hunts import build
-from .models import CveReport, Incident, IpReport
+from .models import CveReport, Incident, IpReport, VulnReport
 from .validators import ValidationError, find_cve_ids
 
 log = logging.getLogger("soc_bot")
@@ -22,6 +23,7 @@ HOST_HUNT = "host_commands"
 IP_HUNT = "ip_activity"
 MAX_COMMENT_ROWS = 5
 MAX_CVES = 3
+VULN_CAVEAT = "Context only, from the last scan: it does not show that the alert relates to any of them."
 CVE_CAVEAT = "Context only: a CVE named in the evidence does not show that the host is vulnerable."
 
 
@@ -45,11 +47,12 @@ class FirstResponse:
     report: IpReport | None = None
     enrich_error: str | None = None
     cves: list[CveReport] = field(default_factory=list)
+    vulns: VulnReport | None = None
     notes: list[str] = field(default_factory=list)
 
     @property
     def empty(self) -> bool:
-        return not self.hunts and self.report is None and self.enrich_error is None and not self.cves and not self.notes
+        return not self.hunts and self.report is None and self.enrich_error is None and not self.cves and self.vulns is None and not self.notes
 
 
 async def _hunt(splunk: Any, name: str, label: str, target: str, window: str) -> HuntOutcome:
@@ -96,6 +99,13 @@ async def run(
             except Exception as exc:
                 log.warning("First-response enrichment failed: %s", type(exc).__name__)
                 result.enrich_error = type(exc).__name__
+    if splunk is not None and incident.host:
+        try:
+            scan = await vuln_scan.lookup(splunk, incident.host)
+            if scan.scanned or scan.errors:  # a host that was never scanned adds nothing to the card
+                result.vulns = scan
+        except Exception as exc:  # an invalid host name or an outage must not stop the first response
+            log.warning("First-response vulnerability lookup failed: %s", type(exc).__name__)
     if cve is not None:
         result.cves = await _cve_context(incident, result, cve)
     return result
@@ -126,4 +136,6 @@ def summary(result: FirstResponse) -> str:
         lines.append(f"- CVE named in the evidence, {found.cve_id}: {found.brief}.")
     if result.cves:
         lines.append(f"- {CVE_CAVEAT}")
+    if result.vulns is not None:
+        lines.append(f"- Known vulnerabilities on {result.vulns.host}: {result.vulns.brief}. {VULN_CAVEAT}")
     return "\n".join(lines)

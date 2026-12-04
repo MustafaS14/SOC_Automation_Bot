@@ -211,3 +211,54 @@ class CveReport:
         if self.epss is not None:
             parts.append(f"EPSS {self.epss_text}")
         return ", ".join(parts)
+
+
+@dataclass
+class VulnFinding:
+    """One known CVE in one installed package, from the nightly Trivy scan. Only findings that have a fix are kept."""
+
+    cve: str
+    package: str
+    installed: str
+    fixed: str | None
+    severity: str
+    cvss: float | None = None
+
+
+@dataclass
+class VulnReport:
+    """What the latest vulnerability scan of a host says. It lists packages that are affected on paper; it does not
+    say that a CVE can be exploited on the host."""
+
+    host: str
+    scanned: bool = False
+    scan_time: datetime | None = None
+    total: int = 0  # every CVE Trivy listed, fixed or not
+    fixable: int = 0
+    unfixed: int = 0  # listed as affected, with no fix released yet
+    findings: list[VulnFinding] = field(default_factory=list)  # the fixable ones, most severe first
+    errors: list[str] = field(default_factory=list)
+
+    def count(self, severity: str) -> int:
+        return sum(1 for f in self.findings if f.severity == severity)
+
+    @property
+    def priority(self) -> str:
+        if self.errors:
+            return "Incomplete"  # a failed search must never read as "nothing found"
+        if not self.scanned:
+            return "Not scanned"
+        if self.count("CRITICAL"):
+            return "Critical fixes pending"
+        if self.count("HIGH"):
+            return "High fixes pending"
+        return "Fixes pending" if self.fixable else "No fixable CVEs"
+
+    @property
+    def brief(self) -> str:
+        """One line for a comment or a card, for example ``Critical fixes pending: 904 fixable CVEs (3 critical, 40 high)``."""
+        if self.priority in ("Incomplete", "Not scanned"):
+            return self.priority
+        parts = [f"{self.fixable} fixable CVE" + ("" if self.fixable == 1 else "s")]
+        detail = [f"{self.count(s)} {s.lower()}" for s in ("CRITICAL", "HIGH") if self.count(s)]
+        return f"{self.priority}: {parts[0]}" + (f" ({', '.join(detail)})" if detail else "")
