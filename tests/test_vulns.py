@@ -121,6 +121,27 @@ def test_brief_names_the_worst_counts():
     assert report.brief == "Critical fixes pending: 3 fixable CVEs (1 critical, 2 high)"
 
 
+# --- grouping by CVE ---
+
+def test_grouped_lists_each_cve_once_with_its_packages_and_fixes():
+    rows = [("CVE-2026-1", "linux-tools", "7.0-44"), ("CVE-2026-1", "linux-headers", "7.0-44"),
+            ("CVE-2026-1", "linux-tools", "7.0-44"), ("CVE-2026-2", "sudo", "1.9-1"), ("CVE-2026-2", "sudo-ldap", "1.9-2")]
+    report = VulnReport(host="h", scanned=True, findings=[VulnFinding(c, p, "1", f, "HIGH", 9.8) for c, p, f in rows])
+    one, two = report.grouped()
+    assert (one.cve, one.packages, one.fixed) == ("CVE-2026-1", ["linux-tools", "linux-headers"], ["7.0-44"])
+    assert (two.cve, two.packages, two.fixed) == ("CVE-2026-2", ["sudo", "sudo-ldap"], ["1.9-1", "1.9-2"])
+
+
+def test_the_card_shows_one_line_per_cve_so_repeats_do_not_fill_it():
+    findings = [VulnFinding("CVE-2026-1", f"linux-pkg-{n}", "1", "7.0-44", "HIGH", 9.8) for n in range(5)]
+    findings.append(VulnFinding("CVE-2026-2", "sudo", "1", "1.9-1", "MEDIUM", 5.5))
+    report = VulnReport(host="h", scanned=True, scan_time=datetime.now(timezone.utc), total=6, fixable=6, findings=findings)
+    embed = embeds.vuln_report(report)
+    top = next(f for f in embed.fields if f.name.startswith("Most severe")).value
+    assert top.count("CVE-2026-1") == 1 and "+4 more" in top and "CVE-2026-2" in top
+    assert next(f for f in embed.fields if f.name.startswith("Distinct")).value == "2"
+
+
 # --- mock and embed ---
 
 async def test_mock_splunk_serves_a_demo_scan():

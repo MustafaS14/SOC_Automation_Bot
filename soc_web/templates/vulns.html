@@ -1,0 +1,52 @@
+{% extends "base.html" %}
+{% block title %}Vulnerabilities - SOC Console{% endblock %}
+{% block content %}
+<h1>Vulnerabilities</h1>
+<div class="panel">
+  <form method="get" action="{{ url_for('vulns_page') }}">
+    <div class="row">
+      <div><label for="host">Host</label>
+        <input type="text" id="host" name="host" value="{{ host }}" placeholder="soc-victim" maxlength="253" required></div>
+    </div>
+    <button class="primary" type="submit">Show latest scan</button>
+  </form>
+  <p class="muted">Known CVEs in the host's installed packages, from the nightly Trivy scan (Splunk index <code>vulns</code>). A listed CVE means the package is affected, not that it can be exploited here. A failed search shows as Incomplete, never as nothing found.</p>
+</div>
+{% if report %}
+<div class="panel">
+  <h2>{{ report.host }} <span class="badge v-{{ report.priority|replace(' ', '-') }}">{{ report.priority }}</span></h2>
+  {% if report.scanned %}
+  <dl class="facts">
+    <dt>Last scan</dt><dd>{{ report.scan_time.strftime('%Y-%m-%d %H:%M') }} UTC{% if stale %} (old, may be out of date){% endif %}</dd>
+    <dt>CVEs listed</dt><dd>{{ report.total }}</dd>
+    <dt>With a fix available</dt><dd>{{ report.fixable }} ({{ group_total }} distinct CVEs)</dd>
+    <dt>No fix yet</dt><dd>{{ report.unfixed }}</dd>
+    {% set present = [] %}{% for s in ('CRITICAL', 'HIGH', 'MEDIUM', 'LOW') %}{% if report.count(s) %}{% set _ = present.append(s) %}{% endif %}{% endfor %}
+    <dt>Fixable by severity</dt><dd>{% for s in present %}<span class="sev-{{ s }}">{{ report.count(s) }} {{ s|lower }}</span>{% if not loop.last %}, {% endif %}{% endfor %}</dd>
+    {% if report.errors %}<dt>Problems</dt><dd>{{ report.errors|join('; ') }}</dd>{% endif %}
+  </dl>
+  {% elif report.errors %}
+  <p>The lookup did not complete: {{ report.errors|join('; ') }}.</p>
+  {% else %}
+  <p>No scan results in the last 30 days. The host may not be scanned, or the name is mistyped.</p>
+  {% endif %}
+</div>
+{% if groups %}
+<div class="panel">
+  <h2>Fixes pending ({{ group_total }}{% if group_total > groups|length %}, showing {{ groups|length }}{% endif %})</h2>
+  <div class="table-wrap"><table>
+    <thead><tr><th>CVE</th><th>Severity</th><th>CVSS</th><th>Packages</th><th>Fixed in</th></tr></thead>
+    <tbody>
+      {% for g in groups %}<tr>
+        <td><a href="https://nvd.nist.gov/vuln/detail/{{ g.cve|urlencode }}" rel="noopener noreferrer">{{ g.cve }}</a></td>
+        <td class="sev-{{ g.severity }}">{{ g.severity|title }}</td>
+        <td>{{ '%.1f'|format(g.cvss) if g.cvss is not none else 'n/a' }}</td>
+        <td>{{ g.packages[:3]|join(', ') }}{% if g.packages|length > 3 %} and {{ g.packages|length - 3 }} more{% endif %}</td>
+        <td>{{ g.fixed[0] if g.fixed|length == 1 else ('several versions' if g.fixed else 'n/a') }}</td>
+      </tr>{% endfor %}
+    </tbody>
+  </table></div>
+</div>
+{% endif %}
+{% endif %}
+{% endblock %}

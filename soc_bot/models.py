@@ -226,6 +226,18 @@ class VulnFinding:
 
 
 @dataclass
+class VulnGroup:
+    """One CVE with every installed package it affects. A kernel CVE is listed once per kernel package, so the plain
+    findings list repeats it; this is the same list read one CVE at a time."""
+
+    cve: str
+    severity: str
+    cvss: float | None
+    packages: list[str]
+    fixed: list[str]  # the distinct fixed versions, in the order seen
+
+
+@dataclass
 class VulnReport:
     """What the latest vulnerability scan of a host says. It lists packages that are affected on paper; it does not
     say that a CVE can be exploited on the host."""
@@ -241,6 +253,17 @@ class VulnReport:
 
     def count(self, severity: str) -> int:
         return sum(1 for f in self.findings if f.severity == severity)
+
+    def grouped(self) -> list[VulnGroup]:
+        """The findings one CVE at a time, in the order of the findings (most severe first)."""
+        groups: dict[str, VulnGroup] = {}
+        for f in self.findings:
+            group = groups.setdefault(f.cve, VulnGroup(f.cve, f.severity, f.cvss, [], []))
+            if f.package not in group.packages:
+                group.packages.append(f.package)
+            if f.fixed and f.fixed not in group.fixed:
+                group.fixed.append(f.fixed)
+        return list(groups.values())
 
     @property
     def priority(self) -> str:
