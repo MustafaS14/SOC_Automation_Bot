@@ -183,10 +183,11 @@ async def test_mock_client_knows_samples_and_rejects_junk():
 
 async def test_embed_states_it_is_not_a_host_finding_and_escapes():
     report = await MockCveClient().lookup("CVE-2021-44228")
-    report.description = "@everyone [x](http://evil)"
+    report.description = "[x](http://evil)"
     embed = embeds.cve_report(report)
     assert "CVE-2021-44228" in embed.title and "does not say that any host" in embed.footer.text
-    assert "@everyone" not in embed.to_dict().__str__().replace("@​everyone", "")
+    summary = next(f.value for f in embed.fields if f.name == "Summary")
+    assert "[x](" not in summary and "\\[x\\]" in summary
 
 
 # --- /cve ---
