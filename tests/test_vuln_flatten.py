@@ -74,3 +74,6 @@ def test_pipeline_routes_findings_to_the_vulns_index():
     assert "/var/log/soc-vulns/findings.ndjson" in filebeat
     assert '"vulns"' in conf and "trivy:vuln" in conf and '"%{[@metadata][index]}"' in conf
     assert '"[@metadata][index]" => "linux"' in conf  # the default for everything else is unchanged
+    # Setting the index with add_field would turn the default into a list and Splunk would reject the event.
+    assert 'update => { "[@metadata][index]" => "vulns" }' in conf
+    assert '"[@metadata][index]" => "vulns"' not in conf.replace('update => { "[@metadata][index]" => "vulns" }', "")
