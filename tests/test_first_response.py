@@ -120,7 +120,7 @@ def make_bot(splunk, severities=("High", "Medium")):
     bot = SimpleNamespace(
         settings=SimpleNamespace(alert_channel_id=9, mock_mode=False, first_response_severities=severities),
         is_ready=lambda: True, get_channel=lambda _id: chan, assistant=None, splunk=splunk,
-        enrichment=FakeEnrichment(), hec=None, store=Store(), audit_log=Audit(), spawned=[],
+        enrichment=FakeEnrichment(), cve=None, hec=None, store=Store(), audit_log=Audit(), spawned=[],
     )
     bot._spawn = bot.spawned.append
     bot._first_response = lambda inc, ch: SocBot._first_response(bot, inc, ch)
