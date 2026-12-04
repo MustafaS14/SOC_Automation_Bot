@@ -17,9 +17,11 @@ command -v trivy >/dev/null || { echo "trivy is not installed (see infra/vuln/RE
 mkdir -p "$OUT_DIR"
 chmod 755 "$OUT_DIR"
 
-# Packages only (no secrets or misconfiguration checks) and not the virtual file systems.
-trivy rootfs --scanners vuln --format json --quiet \
+# Operating-system packages only (dpkg): no language libraries, secrets or misconfiguration checks. The default
+# 5-minute timeout is too short for a small VM, and Trivy's own cache must not be scanned.
+trivy rootfs --scanners vuln --pkg-types os --timeout 30m --format json --quiet \
   --skip-dirs /proc --skip-dirs /sys --skip-dirs /dev --skip-dirs /run --skip-dirs /var/lib/docker \
+  --skip-dirs /root/.cache --skip-dirs /var/cache --skip-dirs /var/log --skip-dirs /tmp \
   --output "$TMP" /
 
 # Write the lines in one append, so Filebeat never reads half a scan.
