@@ -36,7 +36,12 @@ services:
     volumes:
       # Logstash loads EVERY file in this folder. Never keep backups (.bak) in it.
       - ./logstash/pipeline:/usr/share/logstash/pipeline:ro
+      # The SIEM's own vulnerability scan (infra/vuln) writes here; create the folder on the host before `up`.
+      - /var/log/soc-vulns:/var/log/soc-vulns:ro
+      # Logstash's read position in that file, so a recreated container does not read old scans again.
+      - logstash-data:/usr/share/logstash/data
 
 volumes:
   splunk-var:
   splunk-etc:
+  logstash-data:

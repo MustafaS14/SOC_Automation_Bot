@@ -62,8 +62,9 @@ def test_output_lines_are_compact_json(tmp_path, capsys):
     assert len(out) == 2 and all(json.loads(line) for line in out) and " " not in out[0].split('"title"')[0]
 
 
-@pytest.mark.parametrize("path", [VULN / "soc-vuln-scan", VULN / "soc-vuln-scan.cron", VULN / "flatten.py",
-                                  INFRA / "filebeat" / "filebeat.yml", INFRA / "siem" / "logstash" / "pipeline" / "soc.conf"])
+@pytest.mark.parametrize("path", [VULN / "soc-vuln-scan", VULN / "soc-vuln-scan.cron", VULN / "soc-vuln-scan-siem.cron",
+                                  VULN / "flatten.py", INFRA / "filebeat" / "filebeat.yml",
+                                  INFRA / "siem" / "logstash" / "pipeline" / "soc.conf", INFRA / "siem" / "docker-compose.yml"])
 def test_shipped_files_use_lf_endings(path):
     assert b"\r" not in path.read_bytes(), f"{path.name} has CRLF line endings"
 
@@ -77,3 +78,23 @@ def test_pipeline_routes_findings_to_the_vulns_index():
     # Setting the index with add_field would turn the default into a list and Splunk would reject the event.
     assert 'update => { "[@metadata][index]" => "vulns" }' in conf
     assert '"[@metadata][index]" => "vulns"' not in conf.replace('update => { "[@metadata][index]" => "vulns" }', "")
+
+
+def test_the_siem_reads_its_own_scan_file_through_logstash():
+    """soc-siem has no Filebeat: Logstash tails the scan file itself, labels it with the scanned host and keeps its
+    read position in a volume (a recreated container must not read old scans again)."""
+    conf = (INFRA / "siem" / "logstash" / "pipeline" / "soc.conf").read_text()
+    compose = (INFRA / "siem" / "docker-compose.yml").read_text()
+    assert 'path => "/var/log/soc-vulns/findings.ndjson"' in conf and 'ecs_compatibility => "v8"' in conf
+    assert "sincedb_path" in conf and "/usr/share/logstash/data/" in conf
+    assert '"[host][name]" => "%{[@metadata][v][host]}"' in conf  # not the container name
+    assert "/var/log/soc-vulns:/var/log/soc-vulns:ro" in compose  # read-only: Logstash never writes scan data
+    assert "logstash-data:/usr/share/logstash/data" in compose and compose.count("logstash-data:") == 2
+
+
+def test_the_siem_scan_runs_at_low_priority_in_its_own_hour():
+    siem = (VULN / "soc-vuln-scan-siem.cron").read_text()
+    victim = (VULN / "soc-vuln-scan.cron").read_text()
+    job = [line for line in siem.splitlines() if line and not line.startswith("#")]
+    assert len(job) == 1 and "nice -n 19" in job[0] and "ionice -c 3" in job[0] and "/usr/local/bin/soc-vuln-scan" in job[0]
+    assert job[0].split()[:2] != [line for line in victim.splitlines() if line and not line.startswith("#")][0].split()[:2]

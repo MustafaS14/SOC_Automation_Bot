@@ -1,0 +1,4 @@
+# Nightly vulnerability scan of the SIEM VM (Trivy). Logstash reads the result from /var/log/soc-vulns (see docker-compose.yml).
+# It runs at the lowest CPU and disk priority, in a quiet hour, because the SIEM has little spare memory.
+# Install on soc-siem:  sudo cp soc-vuln-scan-siem.cron /etc/cron.d/soc-vuln-scan && sudo chmod 644 /etc/cron.d/soc-vuln-scan
+45 4 * * * root nice -n 19 ionice -c 3 /usr/local/bin/soc-vuln-scan >> /var/log/soc-vulns/scan.log 2>&1
