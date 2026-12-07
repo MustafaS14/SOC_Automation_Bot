@@ -254,6 +254,11 @@ class VulnReport:
     def count(self, severity: str) -> int:
         return sum(1 for f in self.findings if f.severity == severity)
 
+    @property
+    def cut_short(self) -> bool:
+        """True when the scan has more fixable findings than the lookup kept, so counts made from the list are partial."""
+        return self.scanned and self.fixable > len(self.findings)
+
     def grouped(self) -> list[VulnGroup]:
         """The findings one CVE at a time, in the order of the findings (most severe first)."""
         groups: dict[str, VulnGroup] = {}

@@ -142,11 +142,25 @@ def test_the_card_shows_one_line_per_cve_so_repeats_do_not_fill_it():
     assert next(f for f in embed.fields if f.name.startswith("Distinct")).value == "2"
 
 
+def test_a_list_cut_short_says_so_in_the_card_and_the_page_model():
+    findings = [VulnFinding(f"CVE-2026-{n}", "p", "1", "2", "HIGH", 7.0) for n in range(3)]
+    whole = VulnReport(host="h", scanned=True, scan_time=datetime.now(timezone.utc), total=9, fixable=3, findings=findings)
+    cut = VulnReport(host="h", scanned=True, scan_time=datetime.now(timezone.utc), total=9, fixable=10, findings=findings)
+    assert not whole.cut_short and cut.cut_short and not VulnReport(host="h").cut_short
+    assert all(f.name != "Note" for f in embeds.vuln_report(whole).fields)
+    note = next(f for f in embeds.vuln_report(cut).fields if f.name == "Note")
+    assert "3 most severe of 10 fixable findings" in note.value
+
+
+def test_the_findings_search_keeps_enough_rows_for_the_siem():
+    assert vulns.MAX_FINDINGS >= 5000 and f"head {vulns.MAX_FINDINGS}" in vulns.FINDINGS_SPL
+
+
 # --- mock and embed ---
 
 async def test_mock_splunk_serves_a_demo_scan():
     report = await vulns.lookup(MockSplunkClient(), "soc-victim")
-    assert report.scanned and report.fixable == 904 and report.priority == "High fixes pending"
+    assert report.scanned and report.fixable == 3 and not report.cut_short and report.priority == "High fixes pending"
 
 
 async def test_embed_is_escaped_and_capped():

@@ -30,7 +30,7 @@ def test_lookup_shows_the_demo_scan_by_cve_and_is_audited(stack):  # noqa: F811
     client, _ = login(app, "read")
     status, html = get(client, "?host=SOC-Victim")
     assert status == 200
-    for needle in ("soc-victim", "High fixes pending", "22648", "904", "21744", "CVE-2024-6387", "openssh-server",
+    for needle in ("soc-victim", "High fixes pending", "22648", "22645", "CVE-2024-6387", "openssh-server",
                    "https://nvd.nist.gov/vuln/detail/CVE-2024-6387", "not that it can be exploited here"):
         assert needle in html, needle
     admin, _ = login(app, "admin")  # only an admin may open the audit page
@@ -90,6 +90,19 @@ def test_scan_data_is_escaped(stack):  # noqa: F811
     html = get(client, "?host=soc-victim")[1]
     assert "<script>x" not in html and "<img src=x" not in html and "<b>2</b>" not in html
     assert "&lt;img src=x" in html
+
+
+def test_a_cut_short_list_is_noted_on_the_page(stack):  # noqa: F811
+    app, backends, _ = stack
+
+    async def many(spl, **kw):
+        if 'type="summary"' in spl:
+            return [{"scan_epoch": "1796400947", "total": "50", "fixable": "40", "unfixed": "10"}]
+        return [{"cve": "CVE-2026-1", "package": "p", "installed": "1", "fixed": "2", "severity": "HIGH", "cvss": "9.8"}]
+
+    backends.splunk.search = many
+    client, _ = login(app, "read")
+    assert "Showing the 1 most severe of 40 fixable findings" in get(client, "?host=soc-victim")[1]
 
 
 def test_nav_link_and_chat_context_name(stack):  # noqa: F811
