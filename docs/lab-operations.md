@@ -133,6 +133,7 @@ To check the result, use a TCP connection, not ping: from `soc-attacker`, `nc -z
 
 `soc-victim` runs Trivy every night at 03:15 (`/etc/cron.d/soc-vuln-scan`). The scan takes a few minutes and writes one line per fixable CVE plus one summary line to `/var/log/soc-vulns/findings.ndjson`; Filebeat and Logstash ship it to Splunk index `vulns`. Install steps are in [infra/vuln/README.md](../infra/vuln/README.md).
 
+- **`soc-siem` too (optional):** it scans itself at 04:45 at the lowest priority, and Logstash reads the file directly because that VM has no Filebeat. Setup and the memory check are in [infra/vuln/README.md](../infra/vuln/README.md). `soc-attacker` is deliberately not scanned: nothing defends it and no alert fires on it.
 - **Run one now:** `sudo soc-vuln-scan` on the victim. The last line it prints is the summary (total CVEs, how many have a fix, how many do not).
 - **Check the result:** `/vulns soc-victim` in Discord, or the Vulnerabilities page in the console. Both read the newest scan only; a scan older than three days is marked old, which usually means the nightly job or Filebeat stopped.
 - **Index size:** every scan adds a full copy of the findings (about 900 lines for the stock Ubuntu 24.04 victim), so the index grows slowly. Searches always use the latest scan per host. Add a logrotate rule for the file on the victim if the lab runs for months.
