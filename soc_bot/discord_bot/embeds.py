@@ -202,6 +202,12 @@ def vuln_report(report: VulnReport, stale: bool = False) -> discord.Embed:
         severities = ", ".join(f"{report.count(s)} {s.lower()}" for s in ("CRITICAL", "HIGH", "MEDIUM", "LOW") if report.count(s))
         if severities:
             embed.add_field(name="Fixable by severity", value=severities, inline=False)
+        if report.cut_short:
+            embed.add_field(
+                name="Note",
+                value=f"Showing the {len(report.findings)} most severe of {report.fixable} fixable findings, so the split by severity below covers only those.",
+                inline=False,
+            )
         if report.findings:
             groups = report.grouped()
             embed.add_field(name="Distinct CVEs with a fix", value=f"{len(groups)}")

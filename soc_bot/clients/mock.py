@@ -61,7 +61,7 @@ class MockSplunkClient:
             import time
 
             if "type=\"summary\"" in spl:
-                return [{"scan_epoch": str(int(time.time()) - 6 * 3600), "total": "22648", "fixable": "904", "unfixed": "21744"}]
+                return [{"scan_epoch": str(int(time.time()) - 6 * 3600), "total": "22648", "fixable": "3", "unfixed": "22645"}]
             return [
                 {"cve": "CVE-2024-6387", "package": "openssh-server", "installed": "1:9.6p1-3ubuntu13.4", "fixed": "1:9.6p1-3ubuntu13.5", "severity": "HIGH", "cvss": "8.1"},
                 {"cve": "CVE-2024-2961", "package": "libc6", "installed": "2.39-0ubuntu8.2", "fixed": "2.39-0ubuntu8.3", "severity": "HIGH", "cvss": "7.3"},

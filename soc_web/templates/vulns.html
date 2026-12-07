@@ -23,6 +23,7 @@
     <dt>No fix yet</dt><dd>{{ report.unfixed }}</dd>
     {% set present = [] %}{% for s in ('CRITICAL', 'HIGH', 'MEDIUM', 'LOW') %}{% if report.count(s) %}{% set _ = present.append(s) %}{% endif %}{% endfor %}
     <dt>Fixable by severity</dt><dd>{% for s in present %}<span class="sev-{{ s }}">{{ report.count(s) }} {{ s|lower }}</span>{% if not loop.last %}, {% endif %}{% endfor %}</dd>
+    {% if report.cut_short %}<dt>Note</dt><dd>Showing the {{ report.findings|length }} most severe of {{ report.fixable }} fixable findings, so the severity split covers only those.</dd>{% endif %}
     {% if report.errors %}<dt>Problems</dt><dd>{{ report.errors|join('; ') }}</dd>{% endif %}
   </dl>
   {% elif report.errors %}

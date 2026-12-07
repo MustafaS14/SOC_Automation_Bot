@@ -19,7 +19,7 @@ from .validators import parse_hostname
 log = logging.getLogger("soc_bot")
 
 WINDOW = "-30d"
-MAX_FINDINGS = 1000
+MAX_FINDINGS = 5000  # soc-siem has about 3700 fixable findings, soc-victim about 900; a longer list is cut and says so
 STALE_AFTER = 3 * 24 * 3600  # a scan older than this is reported as old, because it may no longer be true
 
 # The events are raw JSON lines. `spath` reads them at search time, but Splunk may already extract JSON fields for this
