@@ -33,10 +33,12 @@ SUMMARY_SPL = (
     " | table scan_epoch total fixable unfixed"
 )
 FINDINGS_SPL = (
-    'search index=vulns host="{host}" | spath | eval ' + _FIRST + ' | where type="finding"'
-    " | eval scan_epoch=tonumber(mvindex(scan_epoch,0)), cvss=tonumber(mvindex(cvss,0)), cve=mvindex(cve,0),"
+    'search index=vulns host="{host}" | spath | eval ' + _FIRST + ", scan_epoch=tonumber(mvindex(scan_epoch,0))"
+    # The newest scan is picked from ALL lines (summary too), not only from findings: a scan with nothing fixable
+    # writes just a summary, and must not fall back to the findings of an older scan.
+    ' | eventstats max(scan_epoch) as latest | where scan_epoch=latest AND type="finding"'
+    " | eval cvss=tonumber(mvindex(cvss,0)), cve=mvindex(cve,0),"
     " package=mvindex(package,0), installed=mvindex(installed,0), fixed=mvindex(fixed,0), severity=mvindex(severity,0)"
-    " | eventstats max(scan_epoch) as latest | where scan_epoch=latest"
     ' | eval rank=case(severity="CRITICAL",0,severity="HIGH",1,severity="MEDIUM",2,severity="LOW",3,true(),4)'
     " | sort 0 rank - cvss | head " + str(MAX_FINDINGS) + " | table cve package installed fixed severity cvss"
 )

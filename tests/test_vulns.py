@@ -227,3 +227,10 @@ async def test_first_response_skips_unscanned_hosts_and_survives_failures():
     assert broken.vulns.priority == "Incomplete"
     bad_host = await first_response.run(incident(host="a b"), splunk=Splunk(), enrichment=None)
     assert bad_host.vulns is None
+
+
+def test_findings_search_picks_the_newest_scan_from_all_lines():
+    """A scan with nothing fixable has only a summary line; its findings must not fall back to an older scan."""
+    from soc_bot.vulns import FINDINGS_SPL
+
+    assert FINDINGS_SPL.index("eventstats max(scan_epoch)") < FINDINGS_SPL.index('type="finding"')
