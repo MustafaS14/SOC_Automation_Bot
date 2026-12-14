@@ -56,7 +56,7 @@ def test_data_cannot_inject_markup_and_no_script_runs_inline(stack):  # noqa: F8
     html = page(client)
     assert "<script>alert(1)" not in html and "Other alerts" in html
     assert " style=" not in html and " onclick=" not in html
-    assert html.count("<script") == 3 and '<script src="/static/timeline.js" defer></script>' in html
+    assert html.count("<script") == 4 and '<script src="/static/timeline.js" defer></script>' in html
 
 
 def test_one_side_failing_leaves_the_other_chart_and_says_why(stack, monkeypatch):  # noqa: F811
