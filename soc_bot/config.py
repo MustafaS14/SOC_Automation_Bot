@@ -140,6 +140,8 @@ class Settings:
     abuseipdb_api_key: str | None = field(default=None, repr=False)
     virustotal_api_key: str | None = field(default=None, repr=False)
     nvd_api_key: str | None = field(default=None, repr=False)
+    opencti_url: str = ""  # the threat-intelligence platform, for example http://192.168.56.40:8080
+    opencti_token: str = field(default="", repr=False)  # a read-only user's token, never the admin token
     audit_log_path: str = "audit.jsonl"
     log_level: str = "INFO"
     viewer_role_ids: frozenset[int] = frozenset()
@@ -189,6 +191,8 @@ class Settings:
             abuseipdb_api_key=secret("ABUSEIPDB_API_KEY") or None,
             virustotal_api_key=secret("VIRUSTOTAL_API_KEY") or None,
             nvd_api_key=secret("NVD_API_KEY") or None,
+            opencti_url=os.getenv("OPENCTI_URL", "").strip().rstrip("/"),
+            opencti_token=secret("OPENCTI_TOKEN"),
             audit_log_path=os.getenv("AUDIT_LOG_PATH", "audit.jsonl"),
             log_level=os.getenv("LOG_LEVEL", "INFO").upper(),
             viewer_role_ids=_id_set("RBAC_VIEWER_ROLE_IDS"),
@@ -227,6 +231,7 @@ class Settings:
         pairs = (
             (("SPLUNK_URL", "SPLUNK_TOKEN"), (self.splunk_url, self.splunk_token)),
             (("SPLUNK_HEC_URL", "SPLUNK_HEC_TOKEN"), (self.splunk_hec_url, self.splunk_hec_token)),
+            (("OPENCTI_URL", "OPENCTI_TOKEN"), (self.opencti_url, self.opencti_token)),
             (("RESPONDER_HOSTS", "RESPONDER_SSH_KEY"), (self.responder_hosts, self.responder_ssh_key)),
         )
         if not self.mock_mode:

@@ -45,7 +45,7 @@ from soc_bot.rbac import Permission
 from soc_bot.models import TECHNIQUE_RE
 from soc_bot.store import CLASSIFICATIONS, SEVERITIES
 from soc_bot.store.incidents import ORDERS
-from soc_bot.validators import ValidationError, parse_cve_id, parse_hostname, parse_incident_ref, parse_ip
+from soc_bot.validators import ValidationError, parse_cve_id, parse_hostname, parse_incident_ref, parse_intel_value, parse_ip
 
 from . import pagecontext
 from .answers import pretty
@@ -525,7 +525,7 @@ def create_app(web: WebSettings, backends: Backends, users: UserStore) -> Flask:
                 ))
             audit("enrich.ip", report.ip, verdict=report.verdict, incident=inc.id if inc else None)
             recent_results.put(g.user.id, g.user.tier, "enrich", pagecontext.enrichment(report))
-            return render_template("enrich.html", report=report, cve=None, incident_id=inc.id if inc else None)
+            return render_template("enrich.html", report=report, cve=None, intel=None, incident_id=inc.id if inc else None)
         except HANDLED as exc:
             flash(explain(exc), "error")
             return redirect(url_for("enrich_page") if not incident_id else url_for("incident", incident_id=incident_id))
@@ -539,7 +539,23 @@ def create_app(web: WebSettings, backends: Backends, users: UserStore) -> Flask:
                 call(store.add_comment(inc.id, author(), f"CVE lookup {report.cve_id}: {report.brief}"))
             audit("enrich.cve", report.cve_id, priority=report.priority, incident=inc.id if inc else None)
             recent_results.put(g.user.id, g.user.tier, "enrich", pagecontext.cve(report))
-            return render_template("enrich.html", report=None, cve=report, incident_id=inc.id if inc else None)
+            return render_template("enrich.html", report=None, cve=report, intel=None, incident_id=inc.id if inc else None)
+        except HANDLED as exc:
+            flash(explain(exc), "error")
+            return redirect(url_for("enrich_page"))
+
+    def intel_response(text: str, incident_id: int | None):
+        try:
+            if backends.intel is None:
+                raise NotConfiguredError("OpenCTI is not configured (set OPENCTI_URL and OPENCTI_TOKEN).")
+            parse_intel_value(text)
+            inc = call(store.get(incident_id)) if incident_id else None
+            report = call(backends.intel.lookup(text))
+            if inc and not read_only:
+                call(store.add_comment(inc.id, author(), f"OpenCTI lookup {report.query}: {report.brief}"))
+            audit("enrich.intel", report.query, kind=report.kind, verdict=report.verdict,
+                  incident=inc.id if inc else None)
+            return render_template("enrich.html", report=None, cve=None, intel=report, incident_id=inc.id if inc else None)
         except HANDLED as exc:
             flash(explain(exc), "error")
             return redirect(url_for("enrich_page"))
@@ -547,7 +563,18 @@ def create_app(web: WebSettings, backends: Backends, users: UserStore) -> Flask:
     @app.get("/enrich")
     @needs(Permission.READ)
     def enrich_page():
-        return render_template("enrich.html", report=None, cve=None, incident_id=None)
+        return render_template("enrich.html", report=None, cve=None, intel=None, incident_id=None)
+
+    @app.post("/enrich/intel")
+    @needs(Permission.READ)
+    def enrich_intel():
+        ref = request.form.get("incident", "").strip()
+        try:
+            incident_id = parse_incident_ref(ref) if ref else None
+        except ValidationError as exc:
+            flash(str(exc), "error")
+            return redirect(url_for("enrich_page"))
+        return intel_response(request.form.get("value", ""), incident_id)
 
     @app.post("/enrich/cve")
     @needs(Permission.READ)

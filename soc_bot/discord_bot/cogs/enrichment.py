@@ -9,7 +9,7 @@ from discord.ext import commands
 from ...rbac import Permission
 from ... import vulns as vuln_scan
 from ...clients import NotConfiguredError
-from ...validators import parse_cve_id, parse_hostname, parse_incident_ref, parse_ip
+from ...validators import parse_cve_id, parse_hostname, parse_incident_ref, parse_intel_value, parse_ip
 from .. import embeds
 from ..checks import require
 
@@ -51,6 +51,31 @@ class EnrichmentCog(commands.Cog):
         await interaction.followup.send(embed=embed)
         await self.bot.audit(interaction, "enrich.cve", report.cve_id, "success", notify=False,
                              priority=report.priority, incident=inc.id if inc else None)
+
+    @app_commands.command(
+        name="intel", description="Ask the lab's OpenCTI about an IP, domain, file hash or CVE"
+    )
+    @app_commands.guild_only()
+    @app_commands.describe(
+        value="An IP address, domain, MD5/SHA-1/SHA-256 hash or CVE ID",
+        incident="Optional incident number to record the result on",
+    )
+    @require(Permission.READ)
+    async def intel(self, interaction: discord.Interaction, value: str, incident: str | None = None) -> None:
+        kind, normalised = parse_intel_value(value)
+        ref = parse_incident_ref(incident) if incident else None
+        if self.bot.intel is None:
+            raise NotConfiguredError("OpenCTI is not configured, so threat-intel lookups are unavailable.")
+        await interaction.response.defer(thinking=True)
+        inc = await self.bot.store.get(ref) if ref else None
+        report = await self.bot.intel.lookup(normalised)
+        embed = embeds.intel_report(report)
+        if inc:
+            await self.bot.store.add_comment(inc.id, str(interaction.user), f"OpenCTI lookup {report.query}: {report.brief}")
+            embed.set_footer(text=f"Recorded on incident #{inc.id}")
+        await interaction.followup.send(embed=embed)
+        await self.bot.audit(interaction, "enrich.intel", report.query, "success", notify=False,
+                             kind=kind, verdict=report.verdict, incident=inc.id if inc else None)
 
     @app_commands.command(name="vulns", description="Known vulnerabilities on a host, from its latest scan")
     @app_commands.guild_only()

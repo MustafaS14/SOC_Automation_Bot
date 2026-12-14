@@ -651,3 +651,34 @@ def test_cve_lookup_rejects_junk_and_needs_read(stack):
     assert b"CVE" in client.get("/enrich").data
     viewer, _ = login(app, "viewer")
     assert viewer.get("/enrich").status_code == 403
+
+
+def test_threat_intel_box_looks_up_and_records_on_an_incident(stack):
+    app, backends, _ = stack
+    client, _ = login(app, "read")
+    resp = post(client, "/enrich/intel", "/enrich", value="185.220.101.4", incident="2")
+    assert resp.status_code == 200 and b"Likely malicious" in resp.data and b"Tor exit relay" in resp.data
+    assert "OpenCTI lookup 185.220.101.4" in backends.runner.run(backends.store.get(2)).comments[-1].body
+
+
+def test_threat_intel_box_rejects_free_text_and_says_no_match_is_not_safe(stack):
+    app, _, _ = stack
+    client, _ = login(app, "read")
+    assert post(client, "/enrich/intel", "/enrich", value="hello world").status_code == 302
+    assert b"is not an IP address, domain" in client.get("/enrich").data
+    resp = post(client, "/enrich/intel", "/enrich", value="198.51.100.7")
+    assert b"No match" in resp.data and b"does not mean it is safe" in resp.data
+
+
+def test_threat_intel_needs_the_read_tier(stack):
+    app, _, _ = stack
+    client, _ = login(app, "viewer")
+    assert post(client, "/enrich/intel", "/enrich", value="185.220.101.4").status_code == 403
+
+
+def test_threat_intel_is_unavailable_without_opencti(stack):
+    app, backends, _ = stack
+    backends.intel = None
+    client, _ = login(app, "read")
+    assert post(client, "/enrich/intel", "/enrich", value="185.220.101.4").status_code == 302
+    assert b"OpenCTI is not configured" in client.get("/enrich").data

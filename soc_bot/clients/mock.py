@@ -11,9 +11,9 @@ import hashlib
 from datetime import datetime, timezone
 from typing import ClassVar
 
-from ..models import CveReport, IpReport, IsolationResult
+from ..models import CveReport, IntelMatch, IntelReport, IpReport, IsolationResult
 from ..store import IncidentStore
-from ..validators import is_public_ip, parse_cve_id, parse_ip
+from ..validators import is_public_ip, parse_cve_id, parse_intel_value, parse_ip
 from .base import APIError
 from .ssh_response import SshResponseClient
 
@@ -177,4 +177,35 @@ class MockCveClient:
             report.found = True
             for key, val in known.items():
                 setattr(report, key, val)
+        return report
+
+
+class MockOpenCtiClient:
+    """A few sample entries for demos; everything else is "No match". The sample data is invented, not from a real feed."""
+
+    _KNOWN: ClassVar[dict[str, list[IntelMatch]]] = {
+        "185.220.101.4": [IntelMatch("indicator", "[MOCK] Tor exit relay", 80, ["tor", "anonymizer"]),
+                          IntelMatch("observable", "185.220.101.4", 75, ["otx"])],
+        "45.155.205.233": [IntelMatch("indicator", "[MOCK] Scanning host seen in community reports", 55, ["scanner"])],
+        "malware-c2.example.net": [IntelMatch("indicator", "[MOCK] Command-and-control domain", 90,
+                                              ["c2", "malware"])],
+        "275a021bbfb6489e54d471899f7db9d1663fc695ec2fe2a2c4538aabf651fd0f": [
+            IntelMatch("indicator", "[MOCK] EICAR antivirus test file", 30, ["test-file"])],
+    }
+
+    async def lookup(self, value: str) -> IntelReport:
+        await asyncio.sleep(0.4)
+        kind, normalised = parse_intel_value(value)
+        report = IntelReport(query=normalised, kind=kind)
+        if kind == "cve":
+            known = MockCveClient._KNOWN.get(normalised)
+            if known is not None:
+                report.vuln_found = True
+                report.cvss_score = known.get("cvss_score")
+                report.epss = known.get("epss")
+                report.kev = bool(known.get("kev"))
+                report.description = known.get("description")
+                report.matches = [IntelMatch("observable", normalised, None, ["cisa-kev"] if report.kev else [])]
+            return report
+        report.matches = list(self._KNOWN.get(normalised, []))
         return report

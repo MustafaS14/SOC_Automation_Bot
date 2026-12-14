@@ -1198,3 +1198,7 @@ main > :nth-child(5) { animation-delay: .2s; } main > :nth-child(n+6) { animatio
 .hb .hb-caption { font-size: 11px; color: var(--slate-2); }
 .hb .hb-note { margin: 10px 0 0; font-size: 10.5px; line-height: 1.45; color: var(--slate-2); }
 @media (prefers-reduced-motion: reduce) { .hb .hb-panel, .hb .hb-head h2::before { animation: none; } }
+
+/* threat-intel verdicts */
+.v-Likely-malicious { color: var(--red); } .v-Known-to-the-platform, .v-Known { color: var(--orange); }
+.v-No-match, .v-Only-revoked-entries { color: var(--cream); }

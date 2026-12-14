@@ -9,6 +9,8 @@
 #     It needs the 18088 tunnel and the Splunk token from prompt 2 (forwarding is off without it).
 #   Hidden prompts 4 and 5: the AbuseIPDB and VirusTotal keys for the IP reputation lookup. Press Enter to skip each
 #   (the lookup then shows "No threat-intel API keys configured"). They are the same keys as in the bot's .env.
+#   Hidden prompt 6: the read-only OpenCTI token (user soc-bot) for the Threat intel box on the Enrich page. Press Enter
+#   to skip (the box then says OpenCTI is not configured). soc-cti is on the host-only network, so no tunnel is needed.
 $ErrorActionPreference = "Stop"
 $repo   = (Resolve-Path (Join-Path $PSScriptRoot "..")).Path
 $python = Join-Path $repo ".venv\Scripts\python.exe"
@@ -55,6 +57,14 @@ foreach ($key in @(@("ABUSEIPDB_API_KEY", "AbuseIPDB API key"), @("VIRUSTOTAL_AP
     $s = Read-Host "$($key[1]) (hidden, Enter to skip)" -AsSecureString
     $v = [System.Net.NetworkCredential]::new("", $s).Password
     if ($v) { Set-Item -Path "Env:$($key[0])" -Value $v }
+}
+
+$ct = Read-Host "OpenCTI read-only token (hidden, Enter to skip)" -AsSecureString
+$ctToken = [System.Net.NetworkCredential]::new("", $ct).Password
+if ($ctToken) {
+    if ($ctToken.Length -lt 20) { throw "That is too short to be an OpenCTI token; it was not accepted." }
+    $env:OPENCTI_TOKEN = $ctToken
+    $env:OPENCTI_URL = "http://192.168.56.40:8080"
 }
 
 # 4. Settings for the live lab.

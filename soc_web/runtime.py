@@ -14,7 +14,7 @@ import httpx
 
 from soc_bot.ai import Assistant, ToolContext, build_assistant
 from soc_bot.audit import AuditLogger
-from soc_bot.clients import CveClient, EnrichmentClient, HecClient, SplunkClient
+from soc_bot.clients import CveClient, EnrichmentClient, HecClient, OpenCtiClient, SplunkClient
 from soc_bot.config import Settings
 from soc_bot.store import IncidentStore
 
@@ -66,6 +66,7 @@ class Backends:
     hec: Any = None
     enrichment: Any = None
     cve: Any = None
+    intel: Any = None  # OpenCTI lookups, None when OPENCTI_URL is not set
     assistant: Assistant | None = None
     clients: tuple[httpx.AsyncClient, ...] = ()
 
@@ -98,7 +99,8 @@ async def _build(settings: Settings, runner: AsyncRunner, remote: tuple[str, str
         store = IncidentStore(":memory:")
         await mock.seed_incidents(store)
         backends = Backends(s, runner, store, audit_log, splunk=mock.MockSplunkClient(),
-                            enrichment=mock.MockEnrichmentClient(), cve=mock.MockCveClient())
+                            enrichment=mock.MockEnrichmentClient(), cve=mock.MockCveClient(),
+                            intel=mock.MockOpenCtiClient())
     else:
         http = httpx.AsyncClient(timeout=httpx.Timeout(30.0))
         clients = [http]
@@ -112,6 +114,7 @@ async def _build(settings: Settings, runner: AsyncRunner, remote: tuple[str, str
             s, runner, store, audit_log,
             enrichment=EnrichmentClient(http=http, abuseipdb_key=s.abuseipdb_api_key, virustotal_key=s.virustotal_api_key),
             cve=CveClient(http=http, nvd_key=s.nvd_api_key),
+            intel=OpenCtiClient(http=http, base_url=s.opencti_url, token=s.opencti_token) if s.opencti_url else None,
         )
         if s.splunk_url:
             splunk_http = httpx.AsyncClient(timeout=httpx.Timeout(30.0), verify=s.splunk_verify_tls)
