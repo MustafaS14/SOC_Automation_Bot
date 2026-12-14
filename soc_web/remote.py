@@ -7,6 +7,9 @@ Short timeouts, one attempt, no retries: when soc-siem is down the caller gets a
 
 from __future__ import annotations
 
+import copy
+import time
+from collections.abc import Callable
 from datetime import datetime
 from typing import Any
 
@@ -17,6 +20,10 @@ from soc_bot.models import Comment, Incident, _parse_dt, parse_techniques
 
 SERVICE = "soc-siem"
 TIMEOUT = httpx.Timeout(5.0, connect=3.0)
+# The bot allows 30 API calls a minute for everything, and one dashboard load makes up to four, so identical reads
+# within a few seconds are answered from memory. Only successful answers are kept; the data is read-only here.
+CACHE_SECONDS = 10.0
+CACHE_MAX = 64
 READ_ONLY = "This console shows live data from soc-siem and is read-only here. Use the Discord bot to change incidents."
 
 
@@ -46,8 +53,18 @@ def _incident(data: dict[str, Any]) -> Incident:
 class RemoteIncidentStore:
     remote = True
 
-    def __init__(self, base_url: str, secret: str, *, http: httpx.AsyncClient | None = None):
+    def __init__(
+        self,
+        base_url: str,
+        secret: str,
+        *,
+        http: httpx.AsyncClient | None = None,
+        cache_seconds: float = CACHE_SECONDS,
+        clock: Callable[[], float] = time.monotonic,
+    ):
         self._base = base_url.rstrip("/")
+        self._cache_seconds, self._clock = cache_seconds, clock
+        self._cache: dict[tuple[str, tuple[tuple[str, Any], ...]], tuple[float, Any]] = {}
         # The secret lives only in the header of this client. It is never put in a URL, a message or a log line.
         self._http = http or httpx.AsyncClient(timeout=TIMEOUT, headers={"X-Api-Secret": secret})
         self._owns_http = http is None
@@ -55,8 +72,21 @@ class RemoteIncidentStore:
             self._http.headers["X-Api-Secret"] = secret
 
     async def _get(self, path: str, **params: Any) -> Any:
+        clean = {k: v for k, v in params.items() if v is not None}
+        key = (path, tuple(sorted(clean.items())))
+        hit = self._cache.get(key)
+        if hit and hit[0] > self._clock():
+            return copy.deepcopy(hit[1])
+        body = await self._fetch(path, clean)
+        if self._cache_seconds > 0:
+            if len(self._cache) >= CACHE_MAX:
+                self._cache.pop(next(iter(self._cache)))
+            self._cache[key] = (self._clock() + self._cache_seconds, copy.deepcopy(body))
+        return body
+
+    async def _fetch(self, path: str, params: dict[str, Any]) -> Any:
         try:
-            resp = await self._http.get(self._base + path, params={k: v for k, v in params.items() if v is not None})
+            resp = await self._http.get(self._base + path, params=params)
         except httpx.TimeoutException as exc:
             raise APIError(SERVICE, 504, "soc-siem did not answer in time.") from exc
         except httpx.HTTPError as exc:
