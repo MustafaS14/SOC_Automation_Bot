@@ -8,50 +8,75 @@
   {% if user %}<meta name="csrf-token" content="{{ csrf_token() }}">{% endif %}
   <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
 </head>
-<body>
+<body{% if user %} class="in"{% endif %}>
 <div class="sky" aria-hidden="true"><i class="s1"></i><i class="s2"></i><i class="s3"></i><i class="s4"></i><i class="s5"></i></div>
 {% if mock %}<div class="banner">Mock mode: demo data only, nothing real is read or changed</div>{% endif %}
-<header class="top"><div class="bar">
-  <a class="brand" href="{{ url_for('dashboard') if user else url_for('login') }}"><span class="logo-planet" aria-hidden="true"></span>SOC Console</a>
-  {% if user %}
+{% set pages = {'dashboard': 'Dashboard', 'incidents': 'Incidents', 'incident': 'Incident', 'timeline_page': 'Timeline', 'hunt': 'Hunt', 'enrich_page': 'Enrich', 'enrich_ip': 'Enrich', 'vulns_page': 'Vulnerabilities', 'coverage': 'Coverage', 'audit_view': 'Audit'} %}
+{% if user %}
+<aside class="rail" aria-label="Main">
+  <a class="brand" href="{{ url_for('dashboard') }}" aria-label="SOC Console"><span class="logo-planet" aria-hidden="true"></span><span class="lbl">SOC Console</span></a>
   <nav>
-    <a href="{{ url_for('dashboard') }}" {% if request.endpoint == 'dashboard' %}class="on"{% endif %}>Dashboard</a>
+    <a href="{{ url_for('dashboard') }}" aria-label="Dashboard" {% if request.endpoint == 'dashboard' %}class="on" aria-current="page"{% endif %}>
+      <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="3.5" width="7" height="7" rx="1.5"/><rect x="13.5" y="3.5" width="7" height="7" rx="1.5"/><rect x="3.5" y="13.5" width="7" height="7" rx="1.5"/><rect x="13.5" y="13.5" width="7" height="7" rx="1.5"/></svg><span class="lbl">Dashboard</span></a>
     {% if user.tier >= P.READ %}
-    <a href="{{ url_for('incidents') }}" {% if request.endpoint in ('incidents', 'incident') %}class="on"{% endif %}>Incidents</a>
-    <a href="{{ url_for('timeline_page') }}" {% if request.endpoint == 'timeline_page' %}class="on"{% endif %}>Timeline</a>
-    <a href="{{ url_for('hunt') }}" {% if request.endpoint == 'hunt' %}class="on"{% endif %}>Hunt</a>
-    <a href="{{ url_for('enrich_page') }}" {% if request.endpoint in ('enrich_page', 'enrich_ip') %}class="on"{% endif %}>Enrich</a>
-    <a href="{{ url_for('vulns_page') }}" {% if request.endpoint == 'vulns_page' %}class="on"{% endif %}>Vulnerabilities</a>
-    <a href="{{ url_for('coverage') }}" {% if request.endpoint == 'coverage' %}class="on"{% endif %}>Coverage</a>
+    <a href="{{ url_for('incidents') }}" aria-label="Incidents" {% if request.endpoint in ('incidents', 'incident') %}class="on" aria-current="page"{% endif %}>
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3.5 21.5 20h-19z"/><path d="M12 10v4.2"/><path d="M12 17.2h.01"/></svg><span class="lbl">Incidents</span></a>
+    <a href="{{ url_for('timeline_page') }}" aria-label="Timeline" {% if request.endpoint == 'timeline_page' %}class="on" aria-current="page"{% endif %}>
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2.5 12.5h4l2.5-7 4 13 2.5-6h6"/></svg><span class="lbl">Timeline</span></a>
+    <a href="{{ url_for('hunt') }}" aria-label="Hunt" {% if request.endpoint == 'hunt' %}class="on" aria-current="page"{% endif %}>
+      <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="7.5"/><path d="M12 2.5v4M12 17.5v4M2.5 12h4M17.5 12h4"/></svg><span class="lbl">Hunt</span></a>
+    <a href="{{ url_for('enrich_page') }}" aria-label="Enrich" {% if request.endpoint in ('enrich_page', 'enrich_ip') %}class="on" aria-current="page"{% endif %}>
+      <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="M3.5 12h17"/><path d="M12 3.5c3 3.2 3 13.8 0 17M12 3.5c-3 3.2-3 13.8 0 17"/></svg><span class="lbl">Enrich</span></a>
+    <a href="{{ url_for('vulns_page') }}" aria-label="Vulnerabilities" {% if request.endpoint == 'vulns_page' %}class="on" aria-current="page"{% endif %}>
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.8 20 6v5.6c0 4.6-3.2 8.3-8 9.6-4.8-1.3-8-5-8-9.6V6z"/><path d="M12 8.5v4"/><path d="M12 15.6h.01"/></svg><span class="lbl">Vulnerabilities</span></a>
+    <a href="{{ url_for('coverage') }}" aria-label="Coverage" {% if request.endpoint == 'coverage' %}class="on" aria-current="page"{% endif %}>
+      <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><circle cx="12" cy="12" r="4.5"/><circle cx="12" cy="12" r="1"/></svg><span class="lbl">Coverage</span></a>
     {% endif %}
-    {% if user.tier >= P.ADMIN %}<a href="{{ url_for('audit_view') }}" {% if request.endpoint == 'audit_view' %}class="on"{% endif %}>Audit</a>{% endif %}
+    {% if user.tier >= P.ADMIN %}
+    <a href="{{ url_for('audit_view') }}" aria-label="Audit" {% if request.endpoint == 'audit_view' %}class="on" aria-current="page"{% endif %}>
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h8.5L19 7.500V21H6z"/><path d="M14 3v5h5"/><path d="M9 12.5h7M9 16h7"/></svg><span class="lbl">Audit</span></a>
+    {% endif %}
   </nav>
+</aside>
+{% endif %}
+<div class="stage">
+<header class="top"><div class="bar">
+  {% if user %}
+  <div class="crumbs" aria-label="Where you are"><span>SOC Console</span><i aria-hidden="true">/</i><b>{{ pages.get(request.endpoint, 'Console') }}</b></div>
+  {% if sysstatus %}
+  <div class="statusbar" role="status" aria-label="System status">
+    <span><b>Mode</b> {{ sysstatus.mode }}</span>
+    {% if sysstatus.bot_api %}<span><b>Incidents</b> <i class="dot st-{{ sysstatus.bot_api }}" aria-hidden="true"></i>{{ {'up': 'live data from soc-siem (read-only)', 'down': 'soc-siem offline', 'checking': 'connecting to soc-siem'}[sysstatus.bot_api] }}</span>{% endif %}
+    <span><b>Splunk</b> <i class="dot st-{{ sysstatus.splunk }}" aria-hidden="true"></i>{{ {'up': 'reachable', 'down': 'unreachable', 'off': 'not configured', 'checking': 'checking'}[sysstatus.splunk] }}</span>
+    <span><b>AI</b> {{ sysstatus.ai }}</span>
+    <span><b>Last alert</b> {{ sysstatus.last_alert|when if sysstatus.last_alert else 'none yet' }}</span>
+  </div>
+  {% set bad = sysstatus.splunk == 'down' or sysstatus.bot_api == 'down' %}
+  {% set wait = sysstatus.splunk == 'checking' or sysstatus.bot_api == 'checking' %}
+  <div class="syspill {{ 'bad' if bad else ('wait' if wait else 'ok') }}" role="status"><i class="dot" aria-hidden="true"></i>{{ 'Attention needed' if bad else ('Checking systems' if wait else 'All systems online') }}</div>
+  {% endif %}
+  <div class="clock" id="clock" title="Current time in UTC" aria-hidden="true"></div>
   <div class="who">
     <span class="rank" title="Access tier: {{ user.tier_name }}">{{ ranks[user.tier] }}</span>
-    <span>{{ user.username }}</span>
+    <span class="uname">{{ user.username }}</span>
     <form method="post" action="{{ url_for('logout') }}" class="inline">
       <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
       <button class="link" type="submit">Sign out</button>
     </form>
   </div>
+  {% else %}
+  <a class="brand" href="{{ url_for('login') }}"><span class="logo-planet" aria-hidden="true"></span>SOC Console</a>
   {% endif %}
 </div></header>
-{% if user and sysstatus %}
-<div class="statusbar" role="status" aria-label="System status"><div class="bar">
-  <span><b>Mode</b> {{ sysstatus.mode }}</span>
-  {% if sysstatus.bot_api %}<span><b>Incidents</b> <i class="dot st-{{ sysstatus.bot_api }}" aria-hidden="true"></i>{{ {'up': 'live data from soc-siem (read-only)', 'down': 'soc-siem offline', 'checking': 'connecting to soc-siem'}[sysstatus.bot_api] }}</span>{% endif %}
-  <span><b>Splunk</b> <i class="dot st-{{ sysstatus.splunk }}" aria-hidden="true"></i>{{ {'up': 'reachable', 'down': 'unreachable', 'off': 'not configured', 'checking': 'checking'}[sysstatus.splunk] }}</span>
-  <span><b>AI</b> {{ sysstatus.ai }}</span>
-  <span><b>Last alert</b> {{ sysstatus.last_alert|when if sysstatus.last_alert else 'none yet' }}</span>
-</div></div>
-{% endif %}
 <main>
   {% with messages = get_flashed_messages(with_categories=true) %}
     {% for category, message in messages %}<div class="flash {{ category }}">{{ message }}</div>{% endfor %}
   {% endwith %}
   {% block content %}{% endblock %}
 </main>
+</div>
 {% include '_heartbeat.html' %}
 {% include '_chat.html' %}
+{% if user %}<script src="{{ url_for('static', filename='fx.js') }}" defer></script>{% endif %}
 </body>
 </html>

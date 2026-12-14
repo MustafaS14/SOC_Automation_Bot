@@ -1,8 +1,49 @@
 {# The chat widget on every signed-in page. The round button needs JavaScript. #}
 {% if user and chat_on %}
-<a id="chat-open" class="chat-fab" href="#chat-panel" aria-label="Open the assistant chat" aria-controls="chat-panel" aria-expanded="false">
-  {% if avatar %}<img src="{{ url_for('static', filename=avatar) }}" alt="" width="56" height="56">{% else %}<span aria-hidden="true">AI</span>{% endif %}
+{% set mood = bot_mood.name if bot_mood else 'chill' %}
+<a id="chat-open" class="chat-fab" data-style="both" data-mood="{{ mood }}" data-lines='{{ (bot_mood.lines if bot_mood else [])|tojson }}' href="#chat-panel" aria-label="Open the assistant chat" aria-controls="chat-panel" aria-expanded="false">
+  {% if avatar %}
+  <svg class="bot-body" viewBox="0 0 100 64" width="100" height="64" aria-hidden="true" focusable="false">
+    <defs>
+      <linearGradient id="botrim" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#34e3cb"/><stop offset="1" stop-color="#4f8cff"/></linearGradient>
+      <radialGradient id="hdfill" cx=".35" cy=".25" r=".9"><stop offset="0" stop-color="#1c2f66"/><stop offset="1" stop-color="#0a1128"/></radialGradient>
+      <radialGradient id="podg" cx=".34" cy=".22" r=".95"><stop offset="0" stop-color="#3d5fae"/><stop offset=".45" stop-color="#17274f"/><stop offset="1" stop-color="#0a1128"/></radialGradient>
+      <radialGradient id="podcore" cx=".5" cy=".5" r=".5"><stop offset="0" stop-color="#ffffff"/><stop offset=".35" stop-color="currentColor"/><stop offset="1" stop-color="currentColor" stop-opacity=".25"/></radialGradient>
+      <linearGradient id="botglass" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#1b2a52"/><stop offset="1" stop-color="#0a1128"/></linearGradient>
+    </defs>
+    <ellipse class="shadow" cx="50" cy="61" rx="22" ry="2.6"/>
+    <g class="pad"><ellipse class="ring r1" cx="50" cy="59" rx="14" ry="3.2"/><ellipse class="ring r2" cx="50" cy="59" rx="8" ry="1.9"/></g>
+    <path class="pod" d="M41 4h18a16 16 0 0 1 16 16v19a16 16 0 0 1-16 16H41a16 16 0 0 1-16-16V20A16 16 0 0 1 41 4z"/>
+    <path class="pod-spec" d="M30 15Q29 24 30 33"/>
+    <path class="pod-collar" d="M36 9.500h28"/>
+    <rect class="pod-slot" x="21" y="17" width="4" height="14" rx="2"/><rect class="pod-slot" x="75" y="17" width="4" height="14" rx="2"/>
+    <ellipse class="pod-glow" cx="50" cy="29" rx="16" ry="15"/>
+    <circle class="pod-orbit" cx="50" cy="29" r="10.500"/>
+    <circle class="pod-core" cx="50" cy="29" r="5.200"/>
+    <circle class="pod-spark" cx="48.200" cy="27.200" r="1.500"/>
+    <path class="pod-seam" d="M50 40v7"/>
+    <ellipse class="pod-emitter" cx="50" cy="55" rx="6" ry="1.800"/>
+    <path class="pod-light" pathLength="100" d="M41 4h18a16 16 0 0 1 16 16v19a16 16 0 0 1-16 16H41a16 16 0 0 1-16-16V20A16 16 0 0 1 41 4z"/>
+    <path class="neck" d="M44 0h12v7H44z"/>
+    <path class="torso" d="M30 6h40c3.5 0 6 2.6 5.6 6.2l-2.2 21.6C72.6 41 66 48 58 48H42c-8 0-14.600-7-15.400-14.200l-2.200-21.600C24 8.600 26.500 6 30 6z"/>
+    <path class="sheen" d="M33 9.500h34" />
+    <circle class="chest-ring" cx="50" cy="26" r="8.500"/>
+    <circle class="chest" cx="50" cy="26" r="4"/>
+    <path class="vent" d="M41 41h18"/>
+  </svg>
+  <svg class="bot-arms" viewBox="0 0 100 64" width="100" height="64" aria-hidden="true" focusable="false">
+    <g class="fhand fhand-l"><circle class="fh-glow" cx="10" cy="36" r="9"/><circle class="fh" cx="10" cy="36" r="5.600"/><path class="fh-shine" d="M7 34Q8 32 10.500 32"/></g>
+    <g class="fhand fhand-r"><circle class="fh-glow" cx="90" cy="36" r="9"/><circle class="fh" cx="90" cy="36" r="5.600"/><path class="fh-shine" d="M87 34Q88 32 90.500 32"/></g>
+  </svg>
+  <img class="bot-head" src="{{ url_for('static', filename='bot-head.png') }}" alt="" width="92" height="82">
+  <svg class="bot-face" viewBox="0 0 92 82" width="92" height="82" aria-hidden="true" focusable="false">
+    <rect class="visor" x="18" y="29" width="56" height="31" rx="14"/>
+    <g class="eyes"><rect class="eye-glow" x="27" y="35" width="13" height="19" rx="6.500"/><rect class="eye-glow" x="52" y="35" width="13" height="19" rx="6.500"/>
+    <rect class="eye eye-l" x="29.500" y="38" width="8" height="13" rx="4"/><rect class="eye eye-r" x="54.500" y="38" width="8" height="13" rx="4"/></g>
+  </svg>
+  {% else %}<span aria-hidden="true">AI</span>{% endif %}
 </a>
+<span class="chat-tip" id="chat-tip" aria-hidden="true">{{ bot_mood.lines[0] if bot_mood else 'Need a hand?' }}</span>
 <aside id="chat-panel" class="chat" role="dialog" aria-label="Assistant chat" hidden>
   <header class="chat-head">
     {% if avatar %}<img class="chat-logo" src="{{ url_for('static', filename=avatar) }}" alt="" width="34" height="34">{% endif %}

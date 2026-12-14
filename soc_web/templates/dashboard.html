@@ -12,10 +12,10 @@
     <div class="legend">
       {% for s in severities %}
         {% set n = counts.open_by_severity.get(s, 0) %}
-        <div class="item">
+        <div class="item" data-sev="{{ s }}">
           <div><span class="badge sev-{{ s }}">{{ s }}</span> <span class="stars s-{{ s }}" aria-hidden="true">{{ '★' * stars[s] }}</span></div>
-          <div class="num">{{ n }}</div>
-          <meter min="0" max="{{ [open_total, 1]|max }}" value="{{ n }}" aria-label="{{ s }} incidents open: {{ n }} of {{ open_total }}"></meter>
+          <div class="num" data-count="{{ n }}">{{ n }}</div>
+          <meter class="m-{{ s }}" min="0" max="{{ [open_total, 1]|max }}" value="{{ n }}" aria-label="{{ s }} incidents open: {{ n }} of {{ open_total }}"></meter>
         </div>
       {% endfor %}
     </div>
@@ -23,11 +23,118 @@
 </div>
 
 <div class="grid">
-  <div class="stat {% if open_total %}warn{% endif %}"><div class="l">Open incidents</div><div class="n">{{ open_total }}</div></div>
-  <div class="stat"><div class="l">New, not yet acknowledged</div><div class="n">{{ counts.status.get('New', 0) }}</div></div>
-  <div class="stat"><div class="l">Active</div><div class="n">{{ counts.status.get('Active', 0) }}</div></div>
-  <div class="stat"><div class="l">Closed</div><div class="n">{{ counts.status.get('Closed', 0) }}</div></div>
+  <div class="stat {% if open_total %}warn{% endif %}"><div class="l">Open incidents</div><div class="n" data-count="{{ open_total }}">{{ open_total }}</div></div>
+  <div class="stat"><div class="l">New, not yet acknowledged</div><div class="n" data-count="{{ counts.status.get('New', 0) }}">{{ counts.status.get('New', 0) }}</div></div>
+  <div class="stat"><div class="l">Active</div><div class="n" data-count="{{ counts.status.get('Active', 0) }}">{{ counts.status.get('Active', 0) }}</div></div>
+  <div class="stat"><div class="l">Closed</div><div class="n" data-count="{{ counts.status.get('Closed', 0) }}">{{ counts.status.get('Closed', 0) }}</div></div>
 </div>
+
+{% if volume %}
+<div class="widgets">
+  <section class="panel widget" aria-labelledby="w-volume">
+    <h2 id="w-volume">Alerts, last 24 hours <span class="w-badge">{{ volume.total }}</span></h2>
+    <svg class="chart" viewBox="0 0 {{ volume.width|int }} {{ volume.height|int }}" preserveAspectRatio="none" role="img" aria-label="Alerts per hour over the last 24 hours: {{ volume.total }} in total{% if volume.peak %}, at most {{ volume.peak }} in one hour{% endif %}">
+      {% for b in volume.bars %}<rect class="bar{% if b.zero %} zero{% endif %}" x="{{ b.x }}" y="{{ b.y }}" width="{{ b.w }}" height="{{ b.h }}" rx="1.5"><title>{{ b.label }}: {{ b.n }} alert{{ '' if b.n == 1 else 's' }}</title></rect>{% endfor %}
+    </svg>
+    <div class="axis"><span>24 h ago</span><span>12 h</span><span>now</span></div>
+  </section>
+
+  <section class="panel widget" aria-labelledby="w-severity">
+    <h2 id="w-severity">Open by severity</h2>
+    <div class="ringbox">
+      <svg class="donut" viewBox="0 0 42 42" role="img" aria-label="{{ severity_ring.total }} open incidents by severity">
+        <circle class="donut-track" cx="21" cy="21" r="{{ severity_ring.radius }}" fill="none" stroke-width="4.2"></circle>
+        {% for seg in severity_ring.segments %}<circle class="seg seg-{{ seg.name }}" cx="21" cy="21" r="{{ severity_ring.radius }}" fill="none" stroke-width="4.2" stroke-dasharray="{{ seg.dash }} {{ seg.rest }}" stroke-dashoffset="{{ seg.offset }}"><title>{{ seg.name }}: {{ seg.n }}</title></circle>{% endfor %}
+        <text class="donut-n" x="21" y="22.4" text-anchor="middle">{{ severity_ring.total }}</text>
+        <text class="donut-l" x="21" y="27.4" text-anchor="middle">open</text>
+      </svg>
+      <ul class="keylist">
+        {% for s in severities %}<li><i class="dsw dsw-{{ s }}" aria-hidden="true"></i>{{ s }} <b>{{ counts.open_by_severity.get(s, 0) }}</b></li>{% endfor %}
+      </ul>
+    </div>
+  </section>
+
+  <section class="panel widget" aria-labelledby="w-status">
+    <h2 id="w-status">Where incidents stand</h2>
+    <svg class="splitbar" viewBox="0 0 {{ status_split.width|int }} 8" preserveAspectRatio="none" role="img" aria-label="Incidents by status">
+      <rect class="split-track" x="0" y="0" width="{{ status_split.width|int }}" height="8" rx="4"></rect>
+      {% for p in status_split.parts if p.n %}<rect class="split split-{{ p.name }}" x="{{ p.x }}" y="0" width="{{ p.w }}" height="8"><title>{{ p.name }}: {{ p.n }}</title></rect>{% endfor %}
+    </svg>
+    <ul class="keylist rows">
+      {% for p in status_split.parts %}<li><i class="dsw dsw-{{ p.name }}" aria-hidden="true"></i>{{ p.name }} <b>{{ p.n }}</b><span class="muted">{{ p.pct }}%</span></li>{% endfor %}
+    </ul>
+    {% if recent %}<p class="muted w-foot">Newest open alert: {{ recent[0].created|when }}</p>{% endif %}
+  </section>
+</div>
+{% endif %}
+
+{% if techniques is not none %}
+<div class="widgets two">
+  <section class="panel widget" aria-labelledby="w-vulns">
+    <h2 id="w-vulns">Vulnerabilities, share with a fix <a class="w-more" href="{{ url_for('vulns_page') }}">Details</a></h2>
+    {% if vulns.state == 'ok' %}
+      <ul class="hostbars">
+        {% for h in vulns.hosts %}
+        <li>
+          <a href="{{ url_for('vulns_page', host=h.host) }}" class="hostrow">
+            <span class="hn">{{ h.host }}</span>
+            <span class="hv" data-count="{{ h.total }}">{{ h.total }}</span>
+            <span class="track" role="img" aria-label="{{ h.total }} known vulnerabilities, {{ h.fixable }} of them with a fix"><svg viewBox="0 0 100 6" preserveAspectRatio="none" aria-hidden="true"><rect class="vt" x="0" y="0" width="100" height="6" rx="3"></rect><rect class="vf" x="0" y="0" width="{{ h.fixable_pct }}" height="6" rx="3"></rect></svg></span>
+            <span class="hm muted">{{ h.fixable }} fixable &middot; scan {{ h.when }}{% if h.stale %} <b class="stale">old</b>{% endif %}</span>
+          </a>
+        </li>
+        {% endfor %}
+      </ul>
+    {% elif vulns.state == 'none' %}<p class="muted w-empty">No scan results yet.</p>
+    {% elif vulns.state == 'off' %}<p class="muted w-empty">Splunk is not configured.</p>
+    {% else %}<p class="muted w-empty">Waiting for Splunk&hellip;</p>{% endif %}
+  </section>
+
+  <section class="panel widget" aria-labelledby="w-tech">
+    <h2 id="w-tech">Top ATT&amp;CK techniques <a class="w-more" href="{{ url_for('coverage') }}">Coverage</a></h2>
+    {% if techniques %}
+      <ul class="techbars">
+        {% for t in techniques %}
+        <li><a href="{{ url_for('incidents', status='all', technique=t.id) }}" class="techrow"><code>{{ t.id }}</code><span class="track"><svg viewBox="0 0 100 6" preserveAspectRatio="none" aria-hidden="true"><rect class="tb" x="0" y="0" width="{{ t.pct }}" height="6" rx="3"></rect></svg></span><b>{{ t.n }}</b></a></li>
+        {% endfor %}
+      </ul>
+    {% else %}<p class="muted w-empty">No techniques in the newest alerts.</p>{% endif %}
+    <p class="muted w-foot">Rules tested: {{ coverage_totals.tested }} &middot; built: {{ coverage_totals.built }} &middot; planned: {{ coverage_totals.planned }}</p>
+  </section>
+
+  <section class="panel widget" aria-labelledby="w-hosts">
+    <h2 id="w-hosts">Host health <span class="w-badge hbadge hb-{{ hosts.state }}">{{ hosts.state }}</span></h2>
+    {% if hosts.hosts %}
+      <ul class="hosthealth">
+        {% for h in hosts.hosts %}
+        <li class="hh hh-{{ h.state }}">
+          <span class="hd" aria-hidden="true"></span>
+          <span class="hn">{{ h.host }}</span>
+          <span class="hticks" aria-hidden="true">{% for t in h.ticks[-24:] %}<i class="t{{ t }}"></i>{% endfor %}</span>
+          <span class="hm muted">{{ (h.age // 60) }} min</span>
+        </li>
+        {% endfor %}
+      </ul>
+    {% elif hosts.state == 'off' %}<p class="muted w-empty">Splunk is not configured.</p>
+    {% elif hosts.state == 'none' %}<p class="muted w-empty">No heartbeat in the last six hours.</p>
+    {% else %}<p class="muted w-empty">Waiting for Splunk&hellip;</p>{% endif %}
+    <p class="muted w-foot">One tick per five minutes, the last two hours.</p>
+  </section>
+
+  {% if activity is not none %}
+  <section class="panel widget" aria-labelledby="w-feed">
+    <h2 id="w-feed">Recent activity <a class="w-more" href="{{ url_for('audit_view') }}">Audit log</a></h2>
+    {% if activity %}
+      <ol class="feed">
+        {% for a in activity %}
+        <li class="{% if a.denied %}denied{% endif %}"><time>{{ a.ts }}</time><span><b>{{ a.actor or 'system' }}</b> {{ a.verb }}{% if a.target %} <em>{{ a.target }}</em>{% endif %}{% if a.denied %} <i class="deny">denied</i>{% endif %}</span></li>
+        {% endfor %}
+      </ol>
+    {% else %}<p class="muted w-empty">Nothing worth reporting yet.</p>{% endif %}
+  </section>
+  {% endif %}
+</div>
+{% endif %}
 
 {% if user.tier >= P.READ %}
 <div class="panel">
