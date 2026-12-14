@@ -200,7 +200,9 @@ Example audit entry:
 
 ## Web console
 
-A browser version of the triage workflow, for analysts who are not in Discord. It reuses the bot's incident store, hunt templates, enrichment, assistant, role tiers and audit log. It has its own accounts and cannot isolate a host. Setup, tiers and security notes are in [docs/web-console.md](docs/web-console.md).
+A browser version of the triage workflow, for analysts who are not in Discord. It reuses the bot's incident store, hunt templates, enrichment, assistant, role tiers and audit log. It has its own accounts and cannot isolate a host. The dashboard has live cards (alerts per hour, severity, vulnerabilities, top ATT&CK techniques, host health), and the assistant is a small animated robot whose mood follows the open incidents. Setup, tiers and security notes are in [docs/web-console.md](docs/web-console.md).
+
+![The console dashboard in mock mode](docs/screenshots/console-dashboard.png)
 
 ```powershell
 $env:SOC_BOT_MOCK="true"; python -m soc_web   # demo data; prints a one-time 'demo' password

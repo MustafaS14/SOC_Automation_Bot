@@ -16,6 +16,10 @@ The rest of this page is for the person setting it up.
 
 > **Localhost only, unless a TLS proxy is in front.** The server speaks plain HTTP, so sign-in passwords and session cookies cross the network unencrypted on any address other than `127.0.0.1`. It binds to `127.0.0.1` by default. To reach it from another machine, put a TLS reverse proxy in front and keep `SOC_WEB_SECURE_COOKIES=true`. The console logs a warning if it is started on any other address.
 
+![The dashboard in mock mode (demo data): icon rail, status chips, threat level, cards and the assistant](screenshots/console-dashboard.png)
+
+The screenshots from the live lab below were taken before the restyle, so their frames look older; the data and workflow are the same.
+
 ![The dashboard on live lab data: threat level, incident counts and the latest open incident](screenshots/dashboard.png)
 
 One real run in the lab: a Caldera agent disguised as `splunkd` produced two incidents. Below are the cards the bot posted to Discord, a Hunt for the attacker address, and the chat assistant explaining both incidents.
@@ -30,7 +34,7 @@ One real run in the lab: a Caldera agent disguised as `splunkd` produced two inc
 
 | Page | Minimum tier | What it does |
 |---|---|---|
-| Dashboard | VIEWER | Counts of incidents by status and open ones by severity; the latest open incidents for READ and above |
+| Dashboard | VIEWER | The threat level with the planet, incident tiles, then cards: alerts per hour over the last 24 hours, open incidents by severity (a donut) and where incidents stand (new, active, closed). READ and above also get four more: vulnerabilities (the share of CVEs with a fix, per scanned host), the top ATT&CK techniques in the newest alerts, host health (the heartbeat ticks per host) and the latest open incidents; ADMIN also gets a recent-activity feed from the audit log. The charts are drawn on the server as SVG and CSS, and the Splunk-backed cards read the last answer of a background check, so a slow Splunk never slows the page |
 | Incidents, incident detail | READ | Filter by status and severity; the detail page has a timeline (alert raised, acknowledgements, comments, AI triage notes, IP enrichments, close) |
 | Acknowledge, comment, close | TRIAGE | Close takes a second confirmation page, like the bot's confirm button |
 | Vulnerabilities | READ | Type a host (for example `soc-victim`) to see its latest Trivy scan from Splunk index `vulns`: when it ran, CVEs listed, how many have a fix, the split by severity and a table of fixable CVEs (one row per CVE, with its packages and the fixed version, most severe first). Same lookup as `/vulns` in Discord. A failed search shows as Incomplete, never as nothing found; a scan older than three days is marked old. The Splunk token must be allowed to search index `vulns` (see [live-lab.md](live-lab.md), section 5); a role without it sees no rows, not an error |
@@ -39,7 +43,7 @@ One real run in the lab: a Caldera agent disguised as `splunkd` produced two inc
 | Ask | VIEWER | The AI assistant, answering at the signed-in user's tier. Shows that level, example questions that fit it, and shows a refusal in its own amber panel |
 | Audit | ADMIN | Filter by actor, action, outcome, channel (`web`, `discord`, `cli`), date range, or "denied only"; 50 per page, newest first. Incident entries link to the incident; `ai.ask` rows show the asker's level, tools used and whether anything was refused |
 
-A strip under the header shows **mode** (mock or live), **Splunk** (reachable, unreachable, not configured), the **AI** backend (off, mock, claude_code) and when the **last alert** arrived. Splunk is checked in the background at most every 30 seconds, so a down Splunk never slows a page. "Last alert" is the newest incident in the shared database; it shows the bot's webhook has delivered something recently, not that the webhook is up.
+The top bar shows small chips for **mode** (mock or live), **Splunk** (reachable, unreachable, not configured), the **AI** backend (off, mock, claude_code) and when the **last alert** arrived, next to one overall pill (all systems online, checking, or a problem) and a UTC clock. Splunk is checked in the background at most every 30 seconds, so a down Splunk never slows a page. "Last alert" is the newest incident in the shared database; it shows the bot's webhook has delivered something recently, not that the webhook is up.
 
 Tiers are the bot's (`VIEWER < READ < TRIAGE < RESPONSE < ADMIN`). **There is no isolate or release button**: the console is built without the SSH client, and the assistant is given none either.
 
@@ -66,17 +70,21 @@ Four tiles above the charts give the totals and the busiest slot for each. If on
 
 ## The heartbeat monitor
 
-Every signed-in page for the read tier and above has a small pulse button at the bottom left (the chat button is bottom right). It shows the host and how long ago its last heartbeat arrived. Click it to open a panel with one row per host and a strip of ticks, one per five-minute slot over the last six hours, so a gap from a stopped Filebeat is visible at a glance. Escape or Close shuts it. Whether it is open is remembered for the browser tab, so changing page keeps it as it was.
+Every signed-in page for the read tier and above has a small pulse button at the bottom left (the assistant is bottom right). It is frosted glass like the assistant's panel, and its ECG line, label and glow take the colour of the state (teal, amber or red). It shows the host and how long ago its last heartbeat arrived. Click it to open a panel with one row per host and a strip of ticks, one per five-minute slot over the last six hours, so a gap from a stopped Filebeat is visible at a glance. Each host is a small card with a coloured edge, and the ticks that had a heartbeat glow teal. Escape or Close shuts it. Whether it is open is remembered for the browser tab, so changing page keeps it as it was.
+
+![The heartbeat panel: one card per host with its six-hour tick strip](screenshots/console-heartbeat.png)
 
 The pulse is green and beating while the last heartbeat is under 10 minutes old, amber and slow between 10 and 15 minutes, and a flat red line after 15 minutes, which is when the Splunk "Heartbeat" alert fires. Grey with a question mark means the console cannot tell: Splunk is not answering or has not answered yet. That is deliberately not red, because a broken link to Splunk is not proof that the victim stopped. "No heartbeat" means Splunk answers but has seen none in six hours, usually because the cron file from `infra/heartbeat/` is not installed. The console asks Splunk for the newest heartbeat per host at most every 30 seconds, in the background, so a slow Splunk never slows a page; the widget itself reads the last answer from `/heartbeat.json` every 15 seconds. It needs `SPLUNK_URL` and `SPLUNK_TOKEN` and is absent without them. In mock mode it shows one demo host with a gap.
 
 ## The chat button
 
-Every signed-in page has a round button at the bottom right (not the sign-in page). It opens a slide-over chat with a list of your past conversations on the left; Escape or Close shuts it. There is no separate Ask page: the chat button is the only way to ask, and it needs JavaScript.
+Every signed-in page has the assistant, a small animated robot at the bottom right (not the sign-in page). Click it to open a compact floating chat card with a short list of your past conversations on the left; Escape or Close shuts it. Rename and Archive appear when you hover or select a conversation. There is no separate Ask page: the chat button is the only way to ask, and it needs JavaScript.
 
 ![The chat button on the dashboard](screenshots/chat-button.png)
 
 ![The chat panel on an incident, with the page it is using](screenshots/chat-widget.png)
+
+![The restyled chat card: frosted glass, small-caps labels, a pill input](screenshots/console-chat.png)
 
 - **Same assistant, nothing new.** A question goes through `backends.assistant.ask`, so it uses whichever `AI_BACKEND` is set (the scripted mock for demos, or the `claude_code` relay). There is no new backend and no API key, and no new way for other users to reach the relay: the routes need a signed-in session and a CSRF token, and the assistant's own per-user hourly limit and daily budget apply. The assistant has no write tools, so nothing can be isolated, closed or commented from the chat.
 - **It sees the page you are on.** The chip under the conversation ("using: incident #10") says what is attached, and a checkbox turns it off. The browser sends only the address of the page; it never sends page text. The server rebuilds the context itself from the same data the page shows, for the same tier that may open it: the dashboard, the incident list (with its filters), one incident with its timeline, the last hunt result, the last enrichment result, the last vulnerability lookup, and the audit rows (admins). Any other page sends only its name. A user below the page's tier gets no context at all. The context is capped at 3000 characters, run through the same secret redaction as the audit log, and contains no HTML.
@@ -97,7 +105,8 @@ Every signed-in page has a round button at the bottom right (not the sign-in pag
 
   ![The loading animation in the chat panel](screenshots/chat-loading.png)
 - **Audit.** A new conversation is `chat.new`; renaming and archiving are `chat.rename`, `chat.archive` and `chat.unarchive`; every question is the usual `ai.ask` entry with `page` (what was attached), `conversation` and `via` (`widget` or `ask`).
-- **The round button's picture** is the bot's logo, `soc_web/static/bot-avatar.png` (also shown small in the panel header). Replace that file to change it; if it is missing the button shows the letters "AI".
+- **The robot has moods.** It is a free-standing character (a boxy head with animated eyes, a glass body with a glowing core and two floating hands), and its mood follows the open incidents and the systems, worked out on the server by `soc_web/mood.py` from the same status check as the top bar. Seven moods: *chill* (nothing open), *curious* (only Low or Informational open), *focused* (a Medium open), *alarm* (a High open), *panic* (three or more High), *offline* (Splunk or the bot's API not answering) and *think* (still checking). Each mood has its own colour, eyes and movement, and a speech bubble that cycles short lines such as "2 high-severity incidents open!". The head turns toward the pointer, and a click makes it hop. All of it is CSS and SVG with one small script, and it rests when the browser asks for reduced motion.
+- **The robot's picture.** The head is `soc_web/static/bot-head.png`, a transparent cut-out of the bot's logo `bot-avatar.png` (which is still the small picture in the panel header). Replace those files to change it; if the head is missing the button shows the letters "AI".
 
 **How answers are shown.** In the chat the assistant's answer is shown as text, and below it a line called **In plain words** shows 2 or 3 non-technical sentences. The assistant's prompt asks for that part after "Not checked:", and never on a refusal, so refusals stay word for word. The parsing lives in `soc_web/answers.py`. The prompt change is in `soc_bot/ai/prompt.py`, so Discord answers carry the same "In plain words:" paragraph, as plain text.
 
@@ -154,7 +163,7 @@ By default the console reads the incident database next to it (`DB_PATH`). To sh
 - **Sessions** are signed cookies: `HttpOnly`, `SameSite=Lax`, `Secure` unless `SOC_WEB_SECURE_COOKIES=false`, and renewed at every sign-in. The user's tier is read from the database on every request, so disabling an account or lowering a tier applies at once. Each account has a session counter carried in the cookie: signing out, changing the password or disabling the account bumps it, so a copied cookie stops working at once instead of at its expiry. (Signing out therefore ends that user's sessions in every browser.)
 - **Host header:** requests whose `Host` is not in the allowed list are refused (see settings).
 - **CSRF:** every POST needs a per-session token.
-- **Content Security Policy** allows no inline styles and no inline scripts. The sign-in page allows no script at all. Signed-in pages allow exactly one, `static/chat.js` from this site (`script-src 'self'`), which may talk only to this site (`connect-src 'self'`); no `unsafe-inline`, no `eval`, nothing from elsewhere. Alert text, comments and Splunk rows are untrusted, and Jinja escapes them. An alert link is only shown as a link if it is `http` or `https`.
+- **Content Security Policy** allows no inline styles and no inline scripts. The sign-in page allows no script at all. Signed-in pages allow only scripts from this site (`script-src 'self'`): `chat.js` for the assistant, `heartbeat.js` for the pulse monitor (read tier and above) and `fx.js` for the clock, hover glow and the robot's movement. They may talk only to this site (`connect-src 'self'`); no `unsafe-inline`, no `eval`, nothing from elsewhere. Alert text, comments and Splunk rows are untrusted, and Jinja escapes them. An alert link is only shown as a link if it is `http` or `https`.
 - **Account changes** made with `python -m soc_web user ...` are written to the audit log as `account.create`, `account.passwd`, `account.tier`, `account.disable`, `account.enable` (channel `cli`, actor `cli:<operating-system user>`); failed sign-ins and lockouts appear as `auth.login` denied.
 - **Secrets in free text** (API keys, tokens, JWTs, `password=...`, long hex strings) are replaced by `[redacted]` before anything is written to the audit log or sent to Splunk. This is a safety net, not a guarantee.
 - **Audit:** every incident list or detail view, change, hunt, enrichment, question and audit view is written to the audit log with `channel: web` and the client address, and forwarded to Splunk HEC when that is configured. Failed sign-ins are logged with the typed username but never the password.
@@ -177,25 +186,31 @@ soc_web/
 ├── config.py        # SOC_WEB_* settings
 ├── runtime.py       # background event loop and the shared backends
 ├── security.py      # CSRF, sign-in throttle, response headers
-├── status.py        # background Splunk probe for the status strip
+├── status.py        # background Splunk probe for the top-bar chips (also counts open incidents by severity)
+├── mood.py          # the robot's mood and speech lines, from that probe
+├── widgets.py       # dashboard chart maths: hourly counts, bars, donut, split bar
+├── overview.py      # dashboard cards: vulnerabilities per host, top techniques, activity feed
 ├── answers.py       # lays the assistant's answer out as cards and tables
 ├── users.py         # accounts: hashing, tiers, lockout
 ├── conversations.py # chat conversations, kept per user and tier
 ├── pagecontext.py   # what the chat button tells the assistant about the current page
-├── templates/       # Jinja pages (JavaScript only in the chat button)
+├── templates/       # Jinja pages (no inline script or style)
 └── static/
-    ├── style.css    # the space-UI theme: pure CSS, including the planet
-    ├── chat.js      # the chat button and panel (the only script)
+    ├── style.css    # the space-UI theme: pure CSS, including the planet and the robot
+    ├── chat.js      # the assistant button and chat panel
+    ├── heartbeat.js # the pulse monitor
+    ├── fx.js        # clock, hover glow, count-up, the robot's head and speech bubble
+    ├── bot-head.png # the robot's head (cut out of bot-avatar.png)
     └── fonts/       # Orbitron and Exo 2, self-hosted, with their SIL Open Font License files
 ```
 
 ## The look
 
-A retro space-UI theme: cream, teal and orange on charcoal, ridged menu tabs for incidents with a coloured severity marker, and a planet on the dashboard with one orbiting moon for each severity that still has open incidents.
+A dark space-UI theme: cream, teal and orange on near-black, with a thin icon rail on the left (Dashboard, Incidents, Timeline, Hunt, Enrich, Vulnerabilities, Coverage, Audit; hover for the name, and only the pages your tier may open), a top bar with the breadcrumb, status chips, an overall status pill and a UTC clock, and a planet on the dashboard with one orbiting moon for each severity that still has open incidents. Cards have depth, a soft glow on hover and a short entrance animation; the cursor leaves a faint spotlight on the page. The assistant's chat card and the pulse monitor share one look: frosted glass, a glowing edge and small-caps labels.
 
 It is cosmetic. Tier names are shown as ranks (Cadet, Scout, Pilot, Guardian, Commander for VIEWER up to ADMIN), the threat level comes from the worst severity still open, and severities get star ratings. None of it changes what a tier may do.
 
-It is built to fit the security policy: no inline styles, no inline scripts and no outside fonts, so the policy still reads `default-src 'none'` with `style-src 'self'` and `font-src 'self'`, plus `script-src 'self'` for the chat button on signed-in pages. The planet is drawn in CSS. Orbits stop turning when the browser asks for reduced motion.
+It is built to fit the security policy: no inline styles, no inline scripts and no outside fonts or libraries, so the policy still reads `default-src 'none'` with `style-src 'self'` and `font-src 'self'`, plus `script-src 'self'` and `connect-src 'self'` on signed-in pages. Every chart is server-drawn SVG or CSS, the planet and the robot are CSS and SVG, and the sign-in page has no script at all. Animations stop when the browser asks for reduced motion, and the new cards were checked against the same contrast tests as the rest.
 
 ## Known limits
 
