@@ -55,7 +55,7 @@ from .memory import ConversationMemory
 from .remote import READ_ONLY
 from .runtime import Backends
 from .security import Throttle, add_headers, check_csrf, csrf_token
-from . import timeline
+from . import mood, overview, timeline, widgets
 from .heartbeat import HeartbeatProbe
 from .status import StatusProbe
 from .users import UserStore
@@ -216,6 +216,7 @@ def create_app(web: WebSettings, backends: Backends, users: UserStore) -> Flask:
     login_throttle = Throttle(limit=20, period=300)
     probe = StatusProbe(backends)
     heartbeat = HeartbeatProbe(backends)
+    vuln_overview = overview.VulnOverviewProbe(backends)
     memory = ConversationMemory()
     chats = ConversationStore(users)
     recent_results = pagecontext.RecentResults()
@@ -306,6 +307,7 @@ def create_app(web: WebSettings, backends: Backends, users: UserStore) -> Flask:
         return {"user": g.get("user"), "P": Permission, "mock": backends.settings.mock_mode,
                 "sysstatus": probe.snapshot() if g.get("user") else None,
                 "level_label": LEVEL_LABELS, "ranks": RANKS, "avatar": avatar,
+                "bot_mood": mood.describe(probe.snapshot()) if g.get("user") else None,
                 "chat_on": backends.assistant is not None, "chat_models": models_on, "read_only": read_only,
                 "heartbeat_on": backends.splunk is not None}
 
@@ -383,8 +385,27 @@ def create_app(web: WebSettings, backends: Backends, users: UserStore) -> Flask:
         recent = call(store.list("open", None, 8)) if g.user.tier >= Permission.READ else []
         open_total = sum(n for status, n in counts["status"].items() if status != "Closed")
         level, steps, reason = threat_level(counts["open_by_severity"])
+        now = datetime.now(timezone.utc)
+        volume = techniques = hosts = vulns = activity = None
+        if g.user.tier >= Permission.READ:  # the newest 50 alerts of any status feed the chart and the technique bars
+            newest = call(store.list("all", None, 50))
+            volume = widgets.bars(widgets.hourly_counts(newest, now), now)
+            techniques = overview.top_techniques(newest)
+            hosts = heartbeat.snapshot()
+            vulns = vuln_overview.snapshot()
+        if g.user.tier >= Permission.ADMIN:  # the audit log is for admins only
+            try:
+                found, _total, _warning = audit_entries({}, False, 1)
+                activity = overview.feed([audit_row(e) for e in found[:30]])
+            except HANDLED as exc:
+                log.warning("Dashboard feed could not read the audit log: %s", exc)
+                activity = []
         return render_template("dashboard.html", counts=counts, open_total=open_total, recent=recent,
-                               severities=SEVERITIES, threat=level, threat_steps=steps, threat_reason=reason)
+                               severities=SEVERITIES, threat=level, threat_steps=steps, threat_reason=reason,
+                               volume=volume, severity_ring=widgets.ring(counts["open_by_severity"], SEVERITIES),
+                               status_split=widgets.split(counts["status"], ("New", "Active", "Closed")),
+                               techniques=techniques, hosts=hosts, vulns=vulns, activity=activity,
+                               coverage_totals=attack_coverage.counts(), tech_url=attack_coverage.technique_url)
 
     @app.get("/incidents")
     @needs(Permission.READ)

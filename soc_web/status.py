@@ -22,6 +22,7 @@ class StatusProbe:
         self._running = False
         self.splunk = "off" if backends.splunk is None else "checking"
         self.last_alert: datetime | None = None
+        self.open_by_severity: dict[str, int] | None = None  # for the assistant's mood; None until the first answer
         # Only with incidents read from soc-siem: "up" or "down" (unreachable, wrong secret, or an error there).
         self.bot_api: str | None = "checking" if getattr(backends.store, "remote", False) else None
 
@@ -42,6 +43,11 @@ class StatusProbe:
                 if self.bot_api is None:
                     raise
                 self.bot_api = "down"
+            try:
+                counts = await asyncio.wait_for(self._b.store.counts(), PROBE_TIMEOUT)
+                self.open_by_severity = dict(counts["open_by_severity"])
+            except Exception:  # noqa: BLE001 - the mood just keeps its last answer
+                pass
         finally:
             self._running = False
 
@@ -57,4 +63,5 @@ class StatusProbe:
             "ai": self._b.settings.ai_backend if self._b.assistant is not None else "off",
             "last_alert": self.last_alert,
             "bot_api": self.bot_api,
+            "open_by_severity": self.open_by_severity,
         }

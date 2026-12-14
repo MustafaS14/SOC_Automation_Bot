@@ -436,7 +436,7 @@ def test_the_loading_animation_is_in_the_page_and_respects_reduced_motion(stack)
     assert "@keyframes o-lap" in css and "prefers-reduced-motion: reduce" in css
     assert re.search(r"prefers-reduced-motion: reduce\) \{[^}]*\.o-rocket[^}]*animation: none", css)
     # the rocket turns along its path instead of being mirrored, and one lap is quick
-    loader = css[css.index("loading animation:"):]
+    loader = css[css.index("loading animation:"):css.index("heartbeat monitor:")]
     assert "offset-rotate: auto" in loader and "scaleX" not in loader
     assert float(re.search(r"o-lap ([\d.]+)s linear infinite", loader).group(1)) <= 2.0
     # constant speed: the lap is linear, and size and brightness are never eased to a stop (no ease-in-out)
