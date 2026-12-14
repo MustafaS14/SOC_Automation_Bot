@@ -31,6 +31,9 @@ def test_half_configured_backends_are_rejected():
         Settings(**{**BASE, "splunk_url": "https://x:8089"}).validate()
     with pytest.raises(ConfigError, match="RESPONDER_SSH_KEY"):
         Settings(**{**BASE, "responder_hosts": {"h": "10.0.0.1"}}).validate()
+    with pytest.raises(ConfigError, match="OPENCTI_TOKEN"):
+        Settings(**{**BASE, "opencti_url": "http://cti:8080"}).validate()
+    Settings(**{**BASE, "opencti_url": "http://cti:8080", "opencti_token": "t"}).validate()
 
 
 def test_responder_hosts_parsing(monkeypatch):
@@ -114,6 +117,7 @@ def test_port_out_of_range_is_rejected():
         ({"splunk_hec_url": "https://s:8088", "splunk_hec_token": "t"}, "SPLUNK_HEC_URL"),
         ({"responder_hosts": {"h": "10.0.0.1"}, "responder_ssh_key": "k"}, "RESPONDER_HOSTS"),
         ({"splunk_token": "t"}, "SPLUNK_TOKEN"),
+        ({"opencti_url": "http://cti:8080", "opencti_token": "t"}, "OPENCTI_URL"),
     ],
 )
 def test_mock_mode_refuses_to_run_beside_real_backend_settings(extra, name):

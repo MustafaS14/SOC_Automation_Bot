@@ -6,7 +6,7 @@ from typing import Any
 import discord
 from discord.utils import escape_markdown, format_dt
 
-from ..models import CveReport, Incident, IpReport, IsolationResult, VulnReport
+from ..models import CveReport, Incident, IntelReport, IpReport, IsolationResult, VulnReport
 
 SEVERITY_COLORS = {
     "High": discord.Color.red(),
@@ -375,4 +375,51 @@ def audit_entry(entry: dict[str, Any]) -> discord.Embed:
             inline=False,
         )
     embed.set_footer(text=entry.get("ts", ""))
+    return embed
+
+
+INTEL_COLORS = {
+    "Likely malicious": discord.Color.red(),
+    "Known exploited": discord.Color.red(),
+    "Known to the platform": discord.Color.orange(),
+    "Known": discord.Color.orange(),
+    "Only revoked entries": discord.Color.light_grey(),
+    "No match": discord.Color.blurple(),
+    "Incomplete": discord.Color.light_grey(),
+}
+
+
+def intel_report(report: IntelReport) -> discord.Embed:
+    embed = discord.Embed(
+        title=f"Threat intel - {md(report.query, 100)}",
+        description=f"Verdict: **{report.verdict}**",
+        color=INTEL_COLORS.get(report.verdict, discord.Color.light_grey()),
+    )
+    embed.add_field(name="Type", value=report.kind.upper() if report.kind != "hash" else "File hash", inline=True)
+    if report.kind == "cve" and report.vuln_found:
+        if report.cvss_score is not None:
+            embed.add_field(name="CVSS", value=f"{report.cvss_score:.1f}", inline=True)
+        if report.epss is not None:
+            embed.add_field(name="EPSS", value=f"{report.epss * 100:.1f}%", inline=True)
+        embed.add_field(name="CISA exploited list", value="Yes" if report.kev else "Not flagged", inline=False)
+        if report.description:
+            embed.add_field(name="Summary", value=md(report.description, 700), inline=False)
+    elif report.matches:
+        lines = []
+        for match in report.matches[:6]:
+            score = f" - score {match.score}/100" if match.score is not None else ""
+            revoked = " (revoked)" if match.revoked else ""
+            lines.append(f"{match.kind}: {md(match.name, 80)}{score}{revoked}")
+        embed.add_field(name="What OpenCTI holds", value="\n".join(lines), inline=False)
+    if report.labels:
+        embed.add_field(name="Labels", value=md(", ".join(report.labels), 300), inline=False)
+    if not report.found and not report.errors:
+        embed.add_field(
+            name="Note",
+            value="OpenCTI has nothing on this value. That does not mean it is safe, only that it is not in the feeds.",
+            inline=False,
+        )
+    if report.errors:
+        embed.add_field(name="Warnings", value=md("; ".join(report.errors)), inline=False)
+    embed.set_footer(text="From the lab's OpenCTI (MITRE, CISA, community feeds). Read-only; a match is a lead, not a verdict.")
     return embed

@@ -78,3 +78,28 @@ def is_protected_host(hostname: str, denylist: tuple[str, ...]) -> bool:
     return any(
         fnmatch.fnmatch(hostname, pattern) or fnmatch.fnmatch(short, pattern) for pattern in denylist
     )
+
+
+_HASH_RE = re.compile(r"^(?:[0-9a-fA-F]{32}|[0-9a-fA-F]{40}|[0-9a-fA-F]{64})$")
+_DOMAIN_RE = re.compile(r"^(?=.{4,253}$)(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}$")
+
+
+def parse_intel_value(value: str) -> tuple[str, str]:
+    """What an analyst typed into a threat-intel lookup, as ``(kind, normalised value)``.
+
+    Kinds: ``cve``, ``ip``, ``hash`` (MD5, SHA-1 or SHA-256, lower-cased) and ``domain`` (lower-cased, no trailing dot).
+    Anything else is rejected before it reaches the intelligence platform, so free text never becomes a search.
+    """
+    text = value.strip()
+    if _CVE_RE.match(text):
+        return "cve", parse_cve_id(text)
+    if _HASH_RE.match(text):
+        return "hash", text.lower()
+    try:
+        return "ip", str(ipaddress.ip_address(text))
+    except ValueError:
+        pass
+    domain = text.lower().rstrip(".")
+    if _DOMAIN_RE.match(domain):
+        return "domain", domain
+    raise ValidationError(f"`{_shown(value)}` is not an IP address, domain, file hash (MD5, SHA-1, SHA-256) or CVE ID.")

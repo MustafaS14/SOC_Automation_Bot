@@ -21,6 +21,7 @@ from ..clients import (
     HecClient,
     NotConfiguredError,
     NotFoundError,
+    OpenCtiClient,
     SplunkClient,
     SshResponseClient,
 )
@@ -73,6 +74,7 @@ class SocBot(commands.Bot):
         self.ssh: Any = None
         self.enrichment: Any = None
         self.cve: Any = None
+        self.intel: Any = None  # OpenCTI threat-intelligence lookups, None when not configured
         self.assistant: Assistant | None = None
 
     async def setup_hook(self) -> None:
@@ -118,6 +120,7 @@ class SocBot(commands.Bot):
             self.ssh = mock.MockSshResponseClient()
             self.enrichment = mock.MockEnrichmentClient()
             self.cve = mock.MockCveClient()
+            self.intel = mock.MockOpenCtiClient()
             return
 
         self.store = IncidentStore(s.db_path)
@@ -126,6 +129,8 @@ class SocBot(commands.Bot):
             http=self._http, abuseipdb_key=s.abuseipdb_api_key, virustotal_key=s.virustotal_api_key
         )
         self.cve = CveClient(http=self._http, nvd_key=s.nvd_api_key)
+        if s.opencti_url:
+            self.intel = OpenCtiClient(http=self._http, base_url=s.opencti_url, token=s.opencti_token)
         if s.splunk_url:
             # Lab Splunk usually has a self-signed certificate, so TLS verification is configurable.
             self._splunk_http = httpx.AsyncClient(timeout=httpx.Timeout(30.0), verify=s.splunk_verify_tls)

@@ -64,4 +64,40 @@
   {% if incident_id %}<p>Recorded as a comment on <a href="{{ url_for('incident', incident_id=incident_id) }}">incident #{{ incident_id }}</a>.</p>{% endif %}
 </div>
 {% endif %}
+
+<h1>Threat intel</h1>
+<div class="panel">
+  <form method="post" action="{{ url_for('enrich_intel') }}">{{ csrf() }}
+    <div class="row">
+      <div><label for="intel-value">IP, domain, file hash or CVE</label>
+        <input type="text" id="intel-value" name="value" value="{{ intel.query if intel else '' }}" placeholder="203.0.113.9, example.net, a SHA-256, CVE-2021-44228" maxlength="260" required></div>
+      <div><label for="intel-incident">Record on incident (optional)</label>
+        <input type="text" id="intel-incident" name="incident" value="{{ incident_id if intel and incident_id else '' }}" maxlength="10"></div>
+    </div>
+    <button class="primary" type="submit">Ask OpenCTI</button>
+  </form>
+  <p class="muted">Read-only lookup in the lab's OpenCTI (MITRE ATT&amp;CK, CISA exploited list, community feeds). "No match" means the feeds have nothing on it, not that it is safe, and your own lab hosts will normally have no match. A failed lookup shows as Incomplete.</p>
+</div>
+{% if intel %}
+<div class="panel">
+  <h2>{{ intel.query }} <span class="badge v-{{ intel.verdict|replace(' ', '-') }}">{{ intel.verdict }}</span></h2>
+  <dl class="facts">
+    <dt>Type</dt><dd>{{ 'File hash' if intel.kind == 'hash' else intel.kind|upper }}</dd>
+    {% if intel.kind == 'cve' and intel.vuln_found %}
+    <dt>CVSS</dt><dd>{% if intel.cvss_score is not none %}{{ '%.1f'|format(intel.cvss_score) }}{% else %}n/a{% endif %}</dd>
+    <dt>EPSS</dt><dd>{% if intel.epss is not none %}{{ '%.1f'|format(intel.epss * 100) }}%{% else %}n/a{% endif %}</dd>
+    <dt>CISA exploited list</dt><dd>{{ 'Yes' if intel.kev else 'Not flagged' }}</dd>
+    <dt>Summary</dt><dd>{{ intel.description or 'n/a' }}</dd>
+    {% elif intel.matches %}
+    {% for m in intel.matches[:10] %}
+    <dt>{{ m.kind|capitalize }}</dt><dd>{{ m.name }}{% if m.score is not none %}, score {{ m.score }}/100{% endif %}{% if m.revoked %} (revoked){% endif %}{% if m.valid_until %}, valid until {{ m.valid_until[:10] }}{% endif %}</dd>
+    {% endfor %}
+    {% endif %}
+    {% if intel.labels %}<dt>Labels</dt><dd>{{ intel.labels|join(', ') }}</dd>{% endif %}
+    {% if intel.errors %}<dt>Problems</dt><dd>{{ intel.errors|join('; ') }}</dd>{% endif %}
+  </dl>
+  {% if not intel.found and not intel.errors %}<p>OpenCTI has nothing on this value. That does not mean it is safe.</p>{% endif %}
+  {% if incident_id %}<p>Recorded as a comment on <a href="{{ url_for('incident', incident_id=incident_id) }}">incident #{{ incident_id }}</a>.</p>{% endif %}
+</div>
+{% endif %}
 {% endblock %}

@@ -214,6 +214,82 @@ class CveReport:
 
 
 @dataclass
+class IntelMatch:
+    """One thing the intelligence platform holds about the looked-up value: an indicator or an observable."""
+
+    kind: str  # "indicator" or "observable"
+    name: str
+    score: int | None = None  # 0-100, how likely the platform thinks it is malicious
+    labels: list[str] = field(default_factory=list)
+    revoked: bool = False
+    valid_until: str | None = None
+
+
+@dataclass
+class IntelReport:
+    """What the threat-intelligence platform (OpenCTI) knows about one IP, domain, file hash or CVE.
+
+    "No match" only means the platform has nothing on it, never that the value is safe. A failed lookup is
+    Incomplete and is not cached, so it can never read as "no match".
+    """
+
+    query: str
+    kind: str  # "ip", "domain", "hash" or "cve"
+    matches: list[IntelMatch] = field(default_factory=list)
+    # CVE only: the platform's vulnerability record.
+    vuln_found: bool = False
+    cvss_score: float | None = None
+    epss: float | None = None
+    kev: bool = False  # flagged by the CISA exploited-vulnerabilities feed
+    description: str | None = None
+    errors: list[str] = field(default_factory=list)
+
+    @property
+    def found(self) -> bool:
+        return bool(self.matches) or self.vuln_found
+
+    @property
+    def top_score(self) -> int | None:
+        scores = [m.score for m in self.matches if m.score is not None and not m.revoked]
+        return max(scores) if scores else None
+
+    @property
+    def verdict(self) -> str:
+        if not self.found:
+            return "Incomplete" if self.errors else "No match"
+        if self.kind == "cve":
+            return "Known exploited" if self.kev else "Known"
+        if self.top_score is not None and self.top_score >= 70:
+            return "Likely malicious"
+        if any(not m.revoked for m in self.matches):
+            return "Known to the platform"
+        return "Only revoked entries"
+
+    @property
+    def labels(self) -> list[str]:
+        seen: list[str] = []
+        for match in self.matches:
+            for label in match.labels:
+                if label not in seen:
+                    seen.append(label)
+        return seen[:12]
+
+    @property
+    def brief(self) -> str:
+        parts = [self.verdict]
+        if self.kind == "cve":
+            if self.cvss_score is not None:
+                parts.append(f"CVSS {self.cvss_score:.1f}")
+            if self.epss is not None:
+                parts.append(f"EPSS {self.epss * 100:.1f}%")
+        elif self.matches:
+            parts.append(f"{len(self.matches)} entr{'y' if len(self.matches) == 1 else 'ies'}")
+            if self.top_score is not None:
+                parts.append(f"score {self.top_score}/100")
+        return ", ".join(parts)
+
+
+@dataclass
 class VulnFinding:
     """One known CVE in one installed package, from the nightly Trivy scan. Only findings that have a fix are kept."""
 
