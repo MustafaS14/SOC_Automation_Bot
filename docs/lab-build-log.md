@@ -527,7 +527,17 @@ The lab was started from cold with the one-command scripts (Splunk took about 20
 - Problems met: a glow filter on the head image drew a square box in Edge, so the glow is a gradient layer instead; an old stylesheet rule shifted a pseudo-element, and an antenna overlay drifted when the head tilted, so it was removed. Flask caches templates, so after a template change the console must be restarted, plus Ctrl+Shift+R.
 - A real bug found by CI on the pull request: the new top bar set a template variable (`pages`) that the Audit page also uses for its page count, so `/audit` returned a 500. Renamed to `page_names`. Four older tests that matched the previous markup (status strip, script count, border colour, loading-animation slice) were updated. Merged as PR #61; the chat and heartbeat restyle followed as `panels-restyle`.
 
-## 27. Next
+## 27. OpenCTI threat intel (2026-12-14 and 2026-12-15)
+
+- Built a fourth VM, `soc-cti` (Ubuntu 24.04, 192.168.56.40, 10 GB RAM), for OpenCTI: Docker, `vm.max_map_count` raised, a lean compose stack (Redis, Elasticsearch with a 2 GB heap, MinIO, RabbitMQ, the platform, two workers) and the MITRE ATT&CK connector (about 26,000 bundles). Snapshot "clean base" taken first. Secrets are generated into `~/opencti/.env` on that VM only. Details in [opencti.md](opencti.md).
+- Problems met: Docker Hub reset the image pulls (fixed by limiting parallel downloads and retrying); the MITRE connector showed "User is not a service account" until `CONNECTOR_AUTO_CREATE_SERVICE_ACCOUNT=true` was set.
+- Bot side: `/intel <value> [incident]` in Discord, a Threat intel box on the console's Enrich page, an OpenCTI GraphQL client with a 10-minute cache, a mock for mock mode, input validation, and `OPENCTI_URL` / `OPENCTI_TOKEN` (both or neither). A failed lookup is Incomplete, never No match, and failures are not cached. The console takes the token at a hidden prompt in `start-console.ps1`. Merged as PR #64 (CI green, including the first run of the Discord tests).
+- A least-privilege account: role `soc-bot-readonly` (Access knowledge and Allow token usage only), group `soc-bot` limited to TLP:GREEN and TLP:CLEAR, and a service-account user `soc-bot` with one token.
+- Live test (2026-12-15): `198.51.100.7` gave No match; a test observable `203.0.113.9` (score 80, label `test`) gave Likely malicious with its score and label; the observable was deleted afterwards.
+- Lessons: a valid token is answered with "You must be logged in" until the role has **Allow token usage**; this OpenCTI issues long tokens starting `flgrn_octi_tkn_`, so a 36-character check is wrong; an observable marked PAP:CLEAR stayed invisible to the account while admin saw it (PAP and TLP are different families), which proved the marking limit works.
+- A rate-limit bug on the way: the redesigned dashboard makes up to four calls to the bot's read-only API per page load, and the bot allows 30 a minute, so quick refreshes returned 429, shown as a 502 page. The console's remote client now caches identical reads for 10 seconds (successes only, never errors); merged as PR #63. The Splunk chip showing "unreachable" at the same time was a stale tunnel and cleared by itself.
+
+## 28. Next
 
 - Put the alert throttle back to its normal value (30 minutes) after demos.
 - Vulnerabilities page in the web console, and scanning the other VMs; details in [roadmap.md](roadmap.md).
@@ -542,3 +552,6 @@ The lab was started from cold with the one-command scripts (Splunk took about 20
 - Review and merge the `web-app` branch.
 - Check Anthropic's terms for always-on Claude Code use before switching on the real AI backend, and decide whether the repository is public or private (some pages still say private).
 - Housekeeping: delete old intermediate snapshots to keep the disk chains short. Further ideas are in [roadmap.md](roadmap.md).
+- Run `/intel` live from `soc-siem` (put `OPENCTI_URL` and `OPENCTI_TOKEN` in the bot's `.env`, restart `soc-bot-lab`) and add what OpenCTI knows to the first-response card.
+- Add the CISA exploited-vulnerabilities connector and AlienVault OTX to OpenCTI (check each connector's settings against its repository; keys only in `~/opencti/.env` on `soc-cti`), and take a snapshot "opencti base" once the MITRE import has finished.
+- Close the stale open incidents from 4 to 7 December, which keep the threat level at CRITICAL.
