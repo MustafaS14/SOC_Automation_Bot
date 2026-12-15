@@ -43,6 +43,7 @@ To rebuild the lab and the bot from scratch, follow the documents in this order:
 | **Triage** | List, show, comment on and close incidents (`true_positive`, `false_positive`, `benign`) |
 | **Hunting** | `/hunt` runs predefined read-only SPL templates through the Splunk REST API. Chat input only fills validated parameters. The host and IP hunts show the readable command of each audit event, including commands auditd writes as hex (`sh -c <hex>`) |
 | **Enrichment** | IP reputation from AbuseIPDB and VirusTotal. Private IPs are never sent to third parties. A failed lookup yields an `Incomplete` verdict, never `Clean`. `Malicious` needs AbuseIPDB score 75 or more, or 5 or more VirusTotal engines; `Suspicious` needs score 25 or more, 3 or more malicious engines, or 5 or more suspicious engines (one engine alone is treated as noise) |
+| **Threat intel** | Read-only lookup of an IP, domain, file hash or CVE in the lab's own OpenCTI platform (VM `soc-cti`, MITRE ATT&CK and more feeds), through a service account that can only read knowledge marked TLP:GREEN or TLP:CLEAR. `Likely malicious` needs a score of 70 or more; `No match` never means safe, and a failed lookup is `Incomplete`. Setup and lessons: [docs/opencti.md](docs/opencti.md) |
 | **Vulnerability scans** | Trivy scans `soc-victim` every night and ships the fixable CVEs of its installed packages to Splunk index `vulns` (setup in [infra/vuln/](infra/vuln/README.md)). `/vulns <host>` and the console's Vulnerabilities page show the latest scan, one row per CVE; a new alert's first response adds one line about the host. A listed CVE means the package is affected, not that it can be exploited, and a failed search reads as Incomplete, never as nothing found |
 | **Containment** | Isolate or release a host over SSH as a restricted `responder` user that may only run two sudoers-listed scripts |
 | **RBAC** | Three role tiers (READ, TRIAGE, RESPONSE) mapped to Discord role IDs, plus a required channel allow-list |
@@ -59,6 +60,7 @@ To rebuild the lab and the bot from scratch, follow the documents in this order:
 | `/enrich <ip> [incident]` | READ | AbuseIPDB, VirusTotal; result added as an incident comment if linked |
 | `/vulns <host> [incident]` | READ | Known vulnerabilities on a host from its latest Trivy scan (Splunk index `vulns`): counts, fixable CVEs by severity and the most severe fixes pending; result added as an incident comment if linked |
 | `/cve <id> [incident]` | READ | NVD description and CVSS, CISA exploited-in-the-wild flag and FIRST EPSS; no key needed; result added as an incident comment if linked |
+| `/intel <value> [incident]` | READ | OpenCTI lookup of an IP, domain, file hash or CVE: verdict, score, labels; result added as an incident comment if linked; needs `OPENCTI_URL` and `OPENCTI_TOKEN` |
 | `/hunt <template> [window] [target]` | READ | Splunk REST `:8089`, `services/search/jobs/export` |
 | `/incident comment <incident> <message>` | TRIAGE | SQLite store |
 | `/incident close <incident> <classification> <comment>` | TRIAGE | SQLite store |
