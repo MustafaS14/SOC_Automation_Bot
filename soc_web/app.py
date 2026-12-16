@@ -55,7 +55,7 @@ from .memory import ConversationMemory
 from .remote import READ_ONLY
 from .runtime import Backends
 from .security import Throttle, add_headers, check_csrf, csrf_token
-from . import mood, overview, timeline, widgets
+from . import demo as demo_mode, mood, overview, timeline, widgets
 from .heartbeat import HeartbeatProbe
 from .status import StatusProbe
 from .users import UserStore
@@ -194,7 +194,8 @@ def chat_dict(chat: Chat) -> dict[str, Any]:
     return {"id": chat.id, "title": chat.title, "updated": chat.updated, "archived": chat.archived}
 
 
-def create_app(web: WebSettings, backends: Backends, users: UserStore) -> Flask:
+def create_app(web: WebSettings, backends: Backends, users: UserStore,
+               demo: demo_mode.DemoController | None = None) -> Flask:
     app = Flask(__name__)
     app.config.update(
         SECRET_KEY=web.secret_key,
@@ -217,6 +218,30 @@ def create_app(web: WebSettings, backends: Backends, users: UserStore) -> Flask:
     probe = StatusProbe(backends)
     heartbeat = HeartbeatProbe(backends)
     vuln_overview = overview.VulnOverviewProbe(backends)
+    if demo is None and web.demo:
+        mock = backends.settings.mock_mode
+        victim_ssh = None if mock else demo_mode.SshDemoCommands(
+            host=web.demo_ssh_host, user=web.demo_ssh_user, key_path=web.demo_ssh_key)
+        caldera = demo_mode.MockCaldera() if mock else (demo_mode.CalderaClient(
+            url=web.demo_caldera_url, key=web.demo_caldera_key, adversary=web.demo_caldera_adversary,
+            group=web.demo_caldera_group, host=web.demo_host) if web.demo_caldera_url else None)
+        lab = None
+        if mock:
+            lab = demo_mode.MockLab()
+        elif web.demo_start_lab and caldera is not None:
+            lab = demo_mode.SshLab(backends, caldera, {
+                "siem": demo_mode.SshDemoCommands(host=web.demo_siem_ssh_host, user=web.demo_siem_ssh_user,
+                                                  key_path=web.demo_ssh_key),
+                "attacker": demo_mode.SshDemoCommands(host=web.demo_attacker_ssh_host,
+                                                      user=web.demo_attacker_ssh_user, key_path=web.demo_ssh_key),
+                "victim": victim_ssh})
+        demo = demo_mode.DemoController(
+            backends,
+            demo_mode.MockDemoCommands() if mock else victim_ssh,
+            demo_mode.MockTracker(backends) if mock else demo_mode.LiveTracker(backends, web.demo_host),
+            host=web.demo_host,
+            caldera=caldera, lab=lab,
+        )
     memory = ConversationMemory()
     chats = ConversationStore(users)
     recent_results = pagecontext.RecentResults()
@@ -309,7 +334,7 @@ def create_app(web: WebSettings, backends: Backends, users: UserStore) -> Flask:
                 "level_label": LEVEL_LABELS, "ranks": RANKS, "avatar": avatar,
                 "bot_mood": mood.describe(probe.snapshot()) if g.get("user") else None,
                 "chat_on": backends.assistant is not None, "chat_models": models_on, "read_only": read_only,
-                "heartbeat_on": backends.splunk is not None}
+                "heartbeat_on": backends.splunk is not None, "demo_on": demo is not None}
 
     @app.template_filter("when")
     def when(dt: Any) -> str:
@@ -933,6 +958,49 @@ def create_app(web: WebSettings, backends: Backends, users: UserStore) -> Flask:
             return mine[offset:offset + AUDIT_PAGE], mine_total, "The bot's audit entries could not be read (soc-siem offline or not updated), so only this console's own entries are shown."
         merged = sorted(mine + theirs, key=lambda e: str(e.get("ts", "")), reverse=True)
         return merged[offset:offset + AUDIT_PAGE], mine_total + their_total, ""
+
+    # ---- demo mode (only when the console was started with SOC_WEB_DEMO=true) -----------------------------
+
+    @app.get("/demo")
+    @needs(Permission.ADMIN)
+    def demo_page():
+        return render_template("demo.html", snap=demo.snapshot() if demo else demo_mode.disabled_snapshot(),
+                               commands=demo_mode.COMMANDS, margin=demo_mode.SAFE_MARGIN,
+                               caldera_margin=demo_mode.CALDERA_MARGIN,
+                               adversary=web.demo_caldera_adversary)
+
+    @app.get("/demo/status.json")
+    @needs(Permission.ADMIN)
+    def demo_status():
+        # Polled every few seconds by the page, so it is not audited; it only reports the last known state.
+        if demo is None:
+            abort(404)
+        resp = jsonify(demo.snapshot())
+        resp.headers["Cache-Control"] = "no-store"
+        return resp
+
+    @app.post("/demo/run")
+    @needs(Permission.ADMIN)
+    def demo_run():
+        if demo is None:
+            abort(404)
+        if request.form.get("confirm") != "yes":
+            flash("Tick the box to confirm that the attack may run on the lab victim.", "error")
+            return redirect(url_for("demo_page"))
+        user, ip = g.user, request.remote_addr
+
+        def finished(outcome: str, detail: str) -> None:
+            # Runs on the background loop, after the request is over, so it must not touch `request` or `g`.
+            entry = backends.audit_log.record(actor=user.username, actor_id=user.id, action="demo.run",
+                                              target=demo.host, outcome=outcome, channel="web", ip=ip, detail=detail)
+            if backends.hec:
+                runner.spawn(backends.hec.send(entry))
+
+        mode = request.form.get("mode", "commands")
+        started, message = demo.start(finished, mode)
+        audit("demo.start", demo.host, "success" if started else "denied", message=message, mode=mode)
+        flash(message, "ok" if started else "error")
+        return redirect(url_for("demo_page"))
 
     @app.get("/audit")
     @needs(Permission.ADMIN)
