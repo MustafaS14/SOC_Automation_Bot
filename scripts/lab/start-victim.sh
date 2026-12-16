@@ -30,32 +30,38 @@ else
 fi
 if sudo auditctl -l 2>/dev/null | grep -q exec_cmd; then ok "exec_cmd rule loaded"; else warn "exec_cmd rule missing"; fi
 
-say "Agent (Caldera at $CALDERA)"
-if ! curl -fs -o /dev/null --max-time 5 "$CALDERA"; then
-    bad "cannot reach Caldera at $CALDERA. Start it first: bash scripts/lab/start-attacker.sh on soc-attacker"
-    exit 1
-fi
-mkdir -p "$AGENT_DIR"
-size=$(stat -c %s "$AGENT_DIR/splunkd" 2>/dev/null || echo 0)
-if [ "$size" -lt 1000000 ]; then
-    echo "  downloading the agent..."
-    rm -f "$AGENT_DIR/splunkd" 2>/dev/null || mv "$AGENT_DIR/splunkd" "$AGENT_DIR/splunkd.bad.$$" 2>/dev/null
-    curl -s -X POST -H "file:sandcat.go" -H "platform:linux" "$CALDERA/file/download" > "$AGENT_DIR/splunkd"
-    chmod +x "$AGENT_DIR/splunkd"
-    size=$(stat -c %s "$AGENT_DIR/splunkd" 2>/dev/null || echo 0)
-fi
-if [ "$size" -lt 1000000 ]; then bad "agent download is only $size bytes"; exit 1; fi
-ok "agent file ready ($size bytes)"
-running=$(pgrep -x splunkd | wc -l)
-if [ "$running" -eq 1 ]; then
-    ok "one agent already running"
+# The console's demo button starts the agent itself (as this login, not root), so it sets SOC_SKIP_AGENT=1.
+if [ "${SOC_SKIP_AGENT:-0}" = "1" ]; then
+    say "Agent"
+    ok "skipped: the demo button creates a fresh one"
 else
-    [ "$running" -gt 1 ] && { warn "$running agents running; stopping them so only one remains"; sudo pkill -x splunkd; sleep 2; }
-    sudo -v
-    (cd "$AGENT_DIR" && sudo nohup ./splunkd -server "$CALDERA" -group red > "$HOME/agent.log" 2>&1 &)
-    sleep 5
+    say "Agent (Caldera at $CALDERA)"
+    if ! curl -fs -o /dev/null --max-time 5 "$CALDERA"; then
+        bad "cannot reach Caldera at $CALDERA. Start it first: bash scripts/lab/start-attacker.sh on soc-attacker"
+        exit 1
+    fi
+    mkdir -p "$AGENT_DIR"
+    size=$(stat -c %s "$AGENT_DIR/splunkd" 2>/dev/null || echo 0)
+    if [ "$size" -lt 1000000 ]; then
+        echo "  downloading the agent..."
+        rm -f "$AGENT_DIR/splunkd" 2>/dev/null || mv "$AGENT_DIR/splunkd" "$AGENT_DIR/splunkd.bad.$$" 2>/dev/null
+        curl -s -X POST -H "file:sandcat.go" -H "platform:linux" "$CALDERA/file/download" > "$AGENT_DIR/splunkd"
+        chmod +x "$AGENT_DIR/splunkd"
+        size=$(stat -c %s "$AGENT_DIR/splunkd" 2>/dev/null || echo 0)
+    fi
+    if [ "$size" -lt 1000000 ]; then bad "agent download is only $size bytes"; exit 1; fi
+    ok "agent file ready ($size bytes)"
     running=$(pgrep -x splunkd | wc -l)
-    if [ "$running" -eq 1 ]; then ok "agent started (log: ~/agent.log)"; else bad "expected 1 agent, found $running (see ~/agent.log)"; fi
+    if [ "$running" -eq 1 ]; then
+        ok "one agent already running"
+    else
+        [ "$running" -gt 1 ] && { warn "$running agents running; stopping them so only one remains"; sudo pkill -x splunkd; sleep 2; }
+        sudo -v
+        (cd "$AGENT_DIR" && sudo nohup ./splunkd -server "$CALDERA" -group red > "$HOME/agent.log" 2>&1 &)
+        sleep 5
+        running=$(pgrep -x splunkd | wc -l)
+        if [ "$running" -eq 1 ]; then ok "agent started (log: ~/agent.log)"; else bad "expected 1 agent, found $running (see ~/agent.log)"; fi
+    fi
 fi
 
 say "Done. The heartbeat on the console dashboard should turn green within a few minutes, and the agent should show host soc-victim on the Caldera Agents tab."

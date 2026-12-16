@@ -11,6 +11,10 @@
 #   (the lookup then shows "No threat-intel API keys configured"). They are the same keys as in the bot's .env.
 #   Hidden prompt 6: the read-only OpenCTI token (user soc-bot) for the Threat intel box on the Enrich page. Press Enter
 #   to skip (the box then says OpenCTI is not configured). soc-cti is on the host-only network, so no tunnel is needed.
+#   -Demo: also turns on the Demo page (see docs/demo-mode.md). It asks for Caldera's red API key at a hidden prompt (Enter to skip,
+#   which leaves only the fixed-commands button) and uses the demo SSH key in your .ssh folder. Off by default.
+#   -StartLab (with -Demo): also turns on the "Start the lab and run everything" button (the key must be installed on each VM).
+param([switch]$Demo, [switch]$StartLab)
 $ErrorActionPreference = "Stop"
 $repo   = (Resolve-Path (Join-Path $PSScriptRoot "..")).Path
 $python = Join-Path $repo ".venv\Scripts\python.exe"
@@ -65,6 +69,22 @@ if ($ctToken) {
     if ($ctToken.Length -lt 20) { throw "That is too short to be an OpenCTI token; it was not accepted." }
     $env:OPENCTI_TOKEN = $ctToken
     $env:OPENCTI_URL = "http://192.168.56.40:8080"
+}
+
+if ($Demo) {
+    $demoKey = Join-Path $env:USERPROFILE ".ssh\soc_demo"
+    if (-not (Test-Path $demoKey)) { throw "No demo SSH key at $demoKey. Create it as described in docs/demo-mode.md." }
+    $env:SOC_WEB_DEMO = "true"
+    $env:DEMO_SSH_KEY = $demoKey
+    $cal = Read-Host "Caldera red API key (hidden, Enter to skip the Caldera button)" -AsSecureString
+    $calKey = [System.Net.NetworkCredential]::new("", $cal).Password
+    if ($calKey) {
+        $env:DEMO_CALDERA_KEY = $calKey
+        $env:DEMO_CALDERA_URL = "http://192.168.56.30:8888"
+        if ($StartLab) { $env:DEMO_START_LAB = "true" }
+    } elseif ($StartLab) {
+        throw "-StartLab needs the Caldera key: the lab start-up leads into the Caldera attack."
+    }
 }
 
 # 4. Settings for the live lab.

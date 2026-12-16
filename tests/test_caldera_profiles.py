@@ -37,12 +37,21 @@ def test_abilities_cover_the_built_and_tested_attack_techniques_they_claim():
     assert {"T1053.003", "T1136.001", "T1548.003", "T1110", "T1070.003"} <= claimed
 
 
-def test_the_adversary_lists_only_abilities_that_exist_once_each():
-    adversary = next((ROOT / "adversaries").glob("*.yml")).read_text()
-    order = re.findall(r"^- ([0-9a-f-]{36})$", adversary, re.M)
-    assert order and len(order) == len(set(order))
-    assert set(order) == set(_abilities())
-    assert _field(adversary, "adversary_id") in str(next((ROOT / "adversaries").glob("*.yml")))
+def _adversaries() -> dict[str, str]:
+    return {_field(p.read_text(), "name").strip("'"): p.read_text() for p in sorted((ROOT / "adversaries").glob("*.yml"))}
+
+
+def test_the_adversaries_list_only_abilities_that_exist_once_each():
+    adversaries = _adversaries()
+    assert set(adversaries) == {"SOC full coverage", "SOC demo discovery"}  # the demo button looks the second one up by name
+    for name, text in adversaries.items():
+        order = re.findall(r"^- ([0-9a-f-]{36})$", text, re.M)
+        assert order and len(order) == len(set(order)), name
+        assert set(order) <= set(_abilities()), name
+        assert _field(text, "adversary_id") in str(sorted((ROOT / "adversaries").glob("*.yml")))
+    full = re.findall(r"^- ([0-9a-f-]{36})$", adversaries["SOC full coverage"], re.M)
+    assert set(full) == set(_abilities())
+    assert re.findall(r"^- ([0-9a-f-]{36})$", adversaries["SOC demo discovery"], re.M) == ["f4cbdb04-b13c-446a-b6e1-19bb25a557aa"]
 
 
 def test_ability_commands_would_trip_the_rules_they_target():
@@ -65,5 +74,7 @@ def test_every_file_is_valid_yaml_with_the_fields_caldera_reads():
         assert ability["id"] == ident and ability["name"] and ability["technique_id"] and ability["technique_name"]
         (executor,) = ability["executors"]
         assert executor["platform"] == "linux" and executor["name"] == "sh" and executor["command"].strip()
-    adversary = yaml.safe_load(next((ROOT / "adversaries").glob("*.yml")).read_text())
-    assert adversary["name"] and adversary["atomic_ordering"] and adversary["adversary_id"]
+    for path in (ROOT / "adversaries").glob("*.yml"):
+        adversary = yaml.safe_load(path.read_text())
+        assert adversary["name"] and adversary["atomic_ordering"] and adversary["adversary_id"]
+        assert path.stem == adversary["adversary_id"]

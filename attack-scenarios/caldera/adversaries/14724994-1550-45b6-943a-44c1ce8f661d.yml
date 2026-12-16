@@ -1,0 +1,6 @@
+name: 'SOC demo discovery'
+description: 'Reconnaissance only: the SOC demo recon ability, which the console demo button runs.'
+atomic_ordering:
+- f4cbdb04-b13c-446a-b6e1-19bb25a557aa
+adversary_id: 14724994-1550-45b6-943a-44c1ce8f661d
+objective: 495a9828-cab1-44dd-a0ca-66e58177d8cc

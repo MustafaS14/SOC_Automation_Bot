@@ -1202,3 +1202,31 @@ main > :nth-child(5) { animation-delay: .2s; } main > :nth-child(n+6) { animatio
 /* threat-intel verdicts */
 .v-Likely-malicious { color: var(--red); } .v-Known-to-the-platform, .v-Known { color: var(--orange); }
 .v-No-match, .v-Only-revoked-entries { color: var(--cream); }
+
+/* ---------- demo page: the steps from the button to the incident ---------- */
+.demo-form { display: flex; flex-wrap: wrap; align-items: center; gap: 14px 22px; margin: 16px 0 6px; }
+.demo-form .check { display: flex; align-items: center; gap: 10px; }
+.demo-form button:disabled { opacity: .5; cursor: not-allowed; }
+.demo-status { min-height: 1.5em; margin: 8px 0 0; color: var(--cream); font-weight: 600; }
+.demo-stages { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
+.demo-stages li { display: grid; grid-template-columns: 22px 1fr auto; align-items: start; gap: 14px; padding: 14px 16px; border: 1px solid var(--line); border-radius: 12px; background: rgba(13, 13, 21, .55); }
+.ds-mark { width: 18px; height: 18px; margin-top: 3px; border-radius: 50%; border: 2px solid var(--field); }
+.ds-text { display: grid; gap: 2px; }
+.ds-label { font-weight: 600; }
+.ds-why { color: var(--muted); font-size: 13.5px; }
+.ds-detail { color: var(--cream); font-size: 13.5px; font-weight: 600; }
+.demo-modes { margin: 8px 0 12px; padding-left: 20px; display: grid; gap: 6px; }
+.ds-state { font: 700 11px/1.7 var(--display); letter-spacing: .12em; text-transform: uppercase; color: var(--muted); }
+.demo-stages .ds-active { border-color: var(--cream); }
+.demo-stages .ds-active .ds-mark { border-color: var(--cream); border-top-color: transparent; animation: ds-spin 1s linear infinite; }
+.demo-stages .ds-active .ds-state { color: var(--cream); }
+.demo-stages .ds-done { border-color: var(--line-2); }
+.demo-stages .ds-done .ds-mark { border-color: var(--teal); background: var(--teal); }
+.demo-stages .ds-done .ds-state { color: var(--teal); }
+.demo-stages .ds-failed { border-color: var(--red); }
+.demo-stages .ds-failed .ds-mark { border-color: var(--red); background: var(--red); }
+.demo-stages .ds-failed .ds-state { color: var(--red); }
+.demo-stages .ds-skipped { opacity: .7; }
+.demo-incident { margin: 16px 0 0; font-weight: 600; }
+@keyframes ds-spin { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { .demo-stages .ds-active .ds-mark { animation: none; border-top-color: var(--cream); } }

@@ -1,0 +1,46 @@
+{% extends "base.html" %}
+{% block title %}Demo - SOC Console{% endblock %}
+{% block content %}
+<h1>Demo</h1>
+{% if not snap.enabled %}
+<div class="panel">
+  <h2>Demo mode is off</h2>
+  <p class="muted">The console starts without it. To use it, start the console with <code>SOC_WEB_DEMO=true</code> and the demo key, as described in <code>docs/demo-mode.md</code>. The console is read-only otherwise.</p>
+</div>
+{% else %}
+<div class="panel" id="demo" data-status="{{ url_for('demo_status') }}">
+  <h2>Run the detection demo on {{ snap.host }}</h2>
+  <p>Three ways to run it. Nothing you type is ever sent: the console starts fixed scripts only, and the victim limits the demo key to one script.</p>
+  <ul class="demo-modes">
+    <li><strong>Start the lab and run everything.</strong> Runs the start script on <code>soc-siem</code>, <code>soc-attacker</code> and <code>soc-victim</code>, waits until Splunk, the bot, Caldera and the audit services answer (Splunk takes up to 15 minutes on a cold start), then does the Caldera attack below. The VMs must already be powered on in VirtualBox.</li>
+    <li><strong>Caldera attack.</strong> Creates a fresh Caldera agent on the victim, starts the <code>{{ adversary }}</code> operation in Caldera, and follows it to the incident. This is the full story, and takes about a minute longer to start.</li>
+    <li><strong>Fixed commands.</strong> Sends five reconnaissance commands (<code>{% for c in commands %}{{ c }}{% if not loop.last %}, {% endif %}{% endfor %}</code>) straight over SSH. Predictable, and the fallback if Caldera misbehaves.</li>
+  </ul>
+  <p class="muted">The detection counts commands in fixed ten-minute slots (:00, :10, :20 ...). A run waits for a safe point in the slot when fewer than {{ margin }} seconds are left ({{ caldera_margin }} for Caldera). Splunk then checks every five minutes, so the incident usually appears within about six minutes. Run again only after the alert's 30-minute throttle for the host has passed, or use <code>install_alerts.sh 5m</code> for demos.</p>
+  <form method="post" action="{{ url_for('demo_run') }}" class="demo-form">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <label class="check"><input type="checkbox" name="confirm" value="yes"> This attack may run on my own lab victim.</label>
+    <button class="primary" type="submit" name="mode" value="full" id="demo-run-full" {% if not snap.can_run or not snap.lab %}disabled{% endif %}>Start the lab and run everything</button>
+    <button type="submit" name="mode" value="caldera" id="demo-run" {% if not snap.can_run or not snap.caldera %}disabled{% endif %}>Run the Caldera attack</button>
+    <button type="submit" name="mode" value="commands" id="demo-run-commands" {% if not snap.can_run %}disabled{% endif %}>Run the fixed commands</button>
+  </form>
+  {% if not snap.lab %}<p class="muted">The start-the-lab button is off: start the console with <code>-Demo -StartLab</code> after installing the start-up key on each VM (see <code>docs/demo-mode.md</code>).</p>{% endif %}
+  {% if not snap.caldera %}<p class="muted">The Caldera button is off: start the console with <code>DEMO_CALDERA_URL</code> and the Caldera key (<code>-Demo</code> asks for it).</p>{% endif %}
+  <p id="demo-status" class="demo-status" role="status" aria-live="polite">{{ snap.message }}</p>
+</div>
+<div class="panel">
+  <h2>What happens next</h2>
+  <ol class="demo-stages" id="demo-stages">
+    {% for st in snap.stages %}<li class="ds-{{ st.state }}" data-key="{{ st.key }}">
+      <span class="ds-mark" aria-hidden="true"></span>
+      <span class="ds-text"><span class="ds-label">{{ st.label }}</span><span class="ds-why">{{ st.why }}</span><span class="ds-detail">{{ st.detail }}</span></span>
+      <span class="ds-state">{{ {'pending': 'Waiting', 'active': 'In progress', 'done': 'Done', 'failed': 'Needs a look', 'skipped': 'Skipped'}[st.state] }}</span>
+    </li>{% endfor %}
+  </ol>
+  <p id="demo-incident" class="demo-incident" {% if not snap.incident %}hidden{% endif %}>
+    {% if snap.incident %}<a href="{{ url_for('incident', incident_id=snap.incident.id) }}">Open incident #{{ snap.incident.id }}</a>{% endif %}
+  </p>
+</div>
+{% endif %}
+{% endblock %}
+{% block scripts %}{% if snap.enabled %}<script src="{{ url_for('static', filename='demo.js') }}" defer></script>{% endif %}{% endblock %}

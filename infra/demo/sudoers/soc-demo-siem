@@ -1,0 +1,3 @@
+# Install on soc-siem: sudo install -m 440 -o root -g root soc-demo-siem /etc/sudoers.d/soc-demo
+# Lets the demo button's start script run exactly these commands without a password, and nothing else.
+soc-siem ALL=(root) NOPASSWD: /usr/bin/systemctl start soc-bot-lab, /usr/bin/systemctl restart systemd-timesyncd
