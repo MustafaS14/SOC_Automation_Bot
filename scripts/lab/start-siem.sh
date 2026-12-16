@@ -37,8 +37,9 @@ else
 fi
 
 say "Alert definitions"
-if bash "$REPO/infra/siem/splunk/install_alerts.sh" >/dev/null 2>&1; then
-    ok "alerts installed (default throttle)"
+# ALERT_SUPPRESS sets how long an alert stays quiet per host after it fires (default 30m; the demo button uses 15m).
+if bash "$REPO/infra/siem/splunk/install_alerts.sh" "${ALERT_SUPPRESS:-30m}" >/dev/null 2>&1; then
+    ok "alerts installed (throttle ${ALERT_SUPPRESS:-30m})"
 else
     bad "install_alerts.sh failed; run it by hand to see why"
 fi

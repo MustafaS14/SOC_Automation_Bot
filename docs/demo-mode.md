@@ -122,6 +122,13 @@ Leave out `-StartLab` if you only want the two attack buttons. Sign in as an adm
 - The incident appears up to about six minutes after the commands. Splunk throttles the alert to one card per host per 30 minutes; for repeated demos run `install_alerts.sh 5m` on `soc-siem`, and put it back to 30 minutes afterwards.
 - A second run in the same ten-minute slot is refused.
 
+## Getting a new incident on every run
+
+Two settings decide whether a run produces a *new* incident number and card:
+
+- **The alert throttle.** After the alert fires for a host it stays quiet for a while. The demo button's lab start-up installs the alerts with a **15-minute** throttle (the length of the alert's look-back, so one burst gives exactly one card). Runs need to be at least 15 minutes apart. Splunk reads the change after one click on **Refresh** at `http://192.168.56.10:8000/en-GB/debug/refresh`, the first time only.
+- **The bot's repeat folding.** An alert with the same rule, host and source address as an incident that is still open and was touched in the last hour is added to it as a comment, with no new number or card. For demos, turn folding off by putting `WEBHOOK_DEDUP_SECONDS=0` in the bot's `.env` on `soc-siem` and restarting `soc-bot-lab`. Put it back to `3600` afterwards if you want the one-hour folding for real use.
+
 ## If something fails
 
 | Step shows "Needs a look" | What to check |

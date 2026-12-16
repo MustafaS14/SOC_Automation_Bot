@@ -59,7 +59,7 @@ case "$cmd" in
         setsid nohup ./splunkd -server "$server" -group "$group" -v > "$HOME/agent.log" 2>&1 < /dev/null &
         echo "agent started"
         ;;
-    prepare-siem)     launch start-siem.sh ;;
+    prepare-siem)     export ALERT_SUPPRESS=15m; launch start-siem.sh ;;  # one card per burst, a new one 15 minutes later
     prepare-attacker) launch start-attacker.sh ;;
     prepare-victim)   export SOC_SKIP_AGENT=1; launch start-victim.sh ;;
     status-victim)
