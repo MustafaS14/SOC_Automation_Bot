@@ -27,6 +27,7 @@ Still to do:
 
 | Idea | Why it matters |
 |---|---|
+| ~~A one-button demo: start the lab, run the attack and follow it to the alert~~ **Done**: the console's Demo page (`-Demo`) starts the three VMs' services, creates a fresh Caldera agent, runs the six-attack operation and lists the incidents it raised, with the Discord cards in order ([demo-mode.md](demo-mode.md)). | The project can be shown in an interview without typing in five SSH windows. |
 | ~~Automatic first response: on a high-severity alert, the bot runs `/hunt` and `/enrich` and attaches the results to the incident before an analyst opens it~~ **Done**: a new High or Medium incident gets the host and source-IP hunts (last hour) and the IP enrichment, posted under the alert and added as a comment (`FIRST_RESPONSE_SEVERITIES`) | This is the "automation" in the project name |
 | A Splunk dashboard: alerts over time, top hosts, open versus closed incidents. **Alerts over time by attack type, next to raw log activity, is done** as the console's Timeline tab ([web-console.md](web-console.md)); the Dashboard now also has cards for alerts per hour, open by severity, where incidents stand, vulnerabilities, top techniques and host health (restyle, 2026-12-14); a per-host alert count and a 7-day option for the alerts chart are still open | Quick to build and good for screenshots |
 | `/report`: a markdown summary of an incident (alert, actions, who did what, outcome) | Mirrors the post-incident reports real teams write |

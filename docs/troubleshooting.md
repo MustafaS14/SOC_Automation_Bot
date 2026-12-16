@@ -105,3 +105,15 @@ Problems hit while building the lab, with the cause and the fix. Useful as a che
 | Threat intel says Incomplete, "OpenCTI: You must be logged in to do this." | The token is wrong or cut short, or the `soc-bot` role lacks **Allow token usage** | See [opencti.md](opencti.md): check the token with the `me` query, add the capability, or renew the token and copy it with the copy icon |
 | Threat intel says No match for something that exists in OpenCTI | The object has a marking the read-only group does not allow (for example PAP:CLEAR instead of TLP:CLEAR) | Check its marking as admin; the bot account sees only TLP:GREEN and TLP:CLEAR |
 | Nothing appears in `index=soc_audit` | `SPLUNK_HEC_URL` and `SPLUNK_HEC_TOKEN` are missing, empty or duplicated in `.env`, or (console) the 18088 tunnel is down | Check `grep -c "^SPLUNK_HEC" .env` prints `2`, restart the bot, and for the console run `Test-NetConnection 127.0.0.1 -Port 18088`. A command typed as plain text in Discord, not chosen from the slash list, never reaches the bot |
+
+## The Demo page
+
+| Symptom | Likely cause | Fix |
+|---|---|---|
+| "Caldera has no adversary named ..." | Caldera was started with `--fresh`, or the profiles were never installed | On the attacker run `bash ~/SOC_Automation_Bot/attack-scenarios/caldera/install.sh`, then restart Caldera without `--fresh` |
+| "Could not reach ... over SSH" | The VM is still booting, paused, or the demo key is not installed on it | Wait a minute and press the button again; check the key as in [demo-mode.md](demo-mode.md) |
+| New local user or Risky sudo cards never arrive | The victim's sudoers file is not the current one, or Caldera runs an old ability | `sudo -n -l` on the victim must list `useradd`, `userdel` and `/bin/sh -c true`; reinstall the abilities with `install.sh` and restart Caldera |
+| Repeat cards, or no new card on a second run | The alert throttle is under 15 minutes, or the bot folds repeats into an open incident | Use a 15-minute throttle (the lab start-up sets it) and `WEBHOOK_DEDUP_SECONDS=0` for demos |
+| Alert and First response cards arrive mixed | The bot on `soc-siem` is on the old code | `git pull` and `sudo systemctl restart soc-bot-lab` |
+
+Everything else about the demo is in [demo-mode.md](demo-mode.md).

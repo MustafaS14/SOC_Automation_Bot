@@ -537,9 +537,20 @@ The lab was started from cold with the one-command scripts (Splunk took about 20
 - Lessons: a valid token is answered with "You must be logged in" until the role has **Allow token usage**; this OpenCTI issues long tokens starting `flgrn_octi_tkn_`, so a 36-character check is wrong; an observable marked PAP:CLEAR stayed invisible to the account while admin saw it (PAP and TLP are different families), which proved the marking limit works.
 - A rate-limit bug on the way: the redesigned dashboard makes up to four calls to the bot's read-only API per page load, and the bot allows 30 a minute, so quick refreshes returned 429, shown as a 502 page. The console's remote client now caches identical reads for 10 seconds (successes only, never errors); merged as PR #63. The Splunk chip showing "unreachable" at the same time was a stale tunnel and cleared by itself.
 
-## 28. Next
+## 28. Demo mode: one button for the whole demo (2026-12-15 and 2026-12-16)
 
-- Put the alert throttle back to its normal value (30 minutes) after demos.
+- Built a Demo page in the web console (pull requests #66, #67 and #68). It is off unless the console starts with `SOC_WEB_DEMO=true`, ADMIN only, loopback only, with a confirmation box, audit entries and one run per ten-minute slot. Four buttons: start the lab and run everything, run all six attacks, run the recon attack only, run the fixed commands. The page shows eight stages, each with an explanation, and lists every incident the run raised.
+- How it reaches the VMs: one SSH key on the PC, authorised on all three VMs with a forced command (`/usr/local/sbin/soc-demo-run`) that answers a few fixed words only, plus a narrow sudoers file on each VM (`infra/demo/sudoers/`). Nothing typed in the browser is ever sent to a machine. The console keeps the keys in process memory from hidden prompts; there is no `.env` on the PC.
+- Caldera: the console starts a fresh agent as `mus` every run and an operation through the REST API (`SOC demo discovery` or `SOC full coverage`). The new-user ability now uses `sudo useradd` and `sudo userdel`, so the agent does not need root; the victim's sudoers file grants those two commands and `/bin/sh -c true` (for the sudo alert), argument for argument.
+- Live result (2026-12-16): one press of the button produced seven incidents (#200 to #206): Discovery burst, shell history, new local user, cron, masquerading (the agent's start), SSH brute force and risky sudo.
+- Problems met: Caldera with `--insecure` reads `conf/default.yml`, not `local.yml`, and stores its API keys hashed, so the old key could not be read back (a new random key was written to `default.yml`); a `--fresh` start deletes the loaded profiles (run `attack-scenarios/caldera/install.sh` afterwards, then restart without `--fresh`); a sudoers file that was never installed on the victim made the new-user and sudo attacks fail silently; a start-up that reset the throttle to 30 minutes hid later runs (the start-up now sets 15); the bot's repeat folding (`WEBHOOK_DEDUP_SECONDS`) hid repeat runs behind an old incident number.
+- Discord order: alerts and first-response cards used to arrive mixed. The bot now posts one alert at a time, each followed by its own first response, and skips a follow-up that takes more than 90 seconds.
+- CI found a flaky test (the audit log was counted before the login entry was written, failing on Python 3.12 only); it now waits for the entry.
+- Setup and troubleshooting: [demo-mode.md](demo-mode.md).
+
+## 29. Next
+
+- Put the alert throttle back to its normal value (30 minutes) after demos; the Demo page's lab start-up sets 15 minutes, which is the shortest that does not repeat cards.
 - Vulnerabilities page in the web console, and scanning the other VMs; details in [roadmap.md](roadmap.md).
 - Richer cards: show the commands and techniques on the Discord card (the Discovery search already returns `what` and `commands`; the bot reads only `host`, `src_ip`, `severity`).
 - Connect the whole operation to the existing web UI and relay the Claude Code assistant to it.
