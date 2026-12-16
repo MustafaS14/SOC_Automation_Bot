@@ -136,7 +136,9 @@ Two settings decide whether a run produces a *new* incident number and card:
 |---|---|
 | Lab | The VM is powered on; the demo key is installed on it (step 9); `~/demo-prepare.log` on that VM shows what its start script did; the sudoers file is installed. |
 | Agent | The demo key test in step 6; Caldera running on port 8888; `~/agent.log` on the victim. An agent started as root by `start-victim.sh` is reused, not replaced. |
-| Operation | The Caldera key; the adversary name; that exactly one agent is alive in group `red`. |
+| Operation | The Caldera key; the adversary name; that exactly one agent is alive in group `red`. "Caldera has no adversary named ..." means the profiles are not loaded: run `bash ~/SOC_Automation_Bot/attack-scenarios/caldera/install.sh` on the attacker and restart Caldera. A start with `--fresh` deletes them, so run `install.sh` after it and restart without `--fresh`. |
+| Fewer incidents than expected | New local user or Risky sudo missing: the victim's sudoers file is not installed (`sudo -n -l` on the victim should list `useradd`, `userdel` and `/bin/sh -c true`), or Caldera still runs an old copy of the ability (copy the repo's abilities with `install.sh`, restart Caldera). A repeat run shows no new cards when an alert is inside its throttle or the bot folds it into an open incident (`WEBHOOK_DEDUP_SECONDS=0` for demos). |
+| Cards mixed up or out of order | The bot on `soc-siem` is on the old code: `git pull` and `sudo systemctl restart soc-bot-lab`. |
 | Alert | The per-host alert throttle (15 minutes when the lab is started from the page), the alert enabled in Splunk, the bot running. |
 
 ## The six-attack demo needs three extra sudo commands on the victim

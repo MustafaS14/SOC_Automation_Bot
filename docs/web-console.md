@@ -116,6 +116,19 @@ Every signed-in page has the assistant, a small animated robot at the bottom rig
 
 Pages a user's tier does not allow return 403, and the nav only shows what the account can open ([screenshot](screenshots/viewer-refused.png)).
 
+## The Demo page
+
+The Demo page runs the detection demo from the browser. It is off unless the console is started with `SOC_WEB_DEMO=true` (the helper `scripts/start-console.ps1 -Demo -StartLab` does this and asks for the keys at hidden prompts). It is for ADMIN accounts only, works only on loopback, needs a ticked confirmation box, is audited (`demo.start`, `demo.run`) and allows one run per ten-minute slot. Nothing typed in the browser is ever sent to a machine: the console starts fixed scripts only, over a key that each VM limits to one forced command.
+
+There are four buttons:
+
+- **Start the lab and run everything** starts the lab's services on `soc-siem`, `soc-attacker` and `soc-victim`, waits until Splunk, the bot, Caldera and the audit services answer, creates a fresh Caldera agent and runs the `SOC full coverage` operation (recon, shell history off, cron persistence, a new local user, a root shell through sudo, an SSH brute force).
+- **Run all six attacks** is the same run without the lab start-up.
+- **Run the recon attack only** runs the small `SOC demo discovery` operation, which raises one Discovery incident.
+- **Run the fixed commands** sends five recon commands over SSH without Caldera. It is the fallback if Caldera misbehaves.
+
+The page shows the stages of the run with an explanation of each, and after an all-six run it lists every incident the run raised (about seven: the six attacks plus one that the agent's own start raises) with links to them. Setup, the one-time key and sudoers steps, and troubleshooting are in [demo-mode.md](demo-mode.md).
+
 ## Run it
 
 ```powershell

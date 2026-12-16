@@ -18,7 +18,7 @@ Part of a fully local SOC lab (no cloud): Caldera attack, victim logs, Splunk, t
 
 New to security? Read the [plain-language overview](docs/plain-language-overview.md) first.
 
-Documentation: [architecture](docs/architecture.md), [lab build log](docs/lab-build-log.md), [Discord setup](docs/discord-setup.md), [troubleshooting](docs/troubleshooting.md), [security review](docs/security-review.md), [bot refactor plan](docs/bot-refactor-plan.md), [live lab](docs/live-lab.md) (the console on your PC against real incidents).
+Documentation: [architecture](docs/architecture.md), [lab build log](docs/lab-build-log.md), [Discord setup](docs/discord-setup.md), [troubleshooting](docs/troubleshooting.md), [security review](docs/security-review.md), [bot refactor plan](docs/bot-refactor-plan.md), [live lab](docs/live-lab.md) (the console on your PC against real incidents), [demo mode](docs/demo-mode.md) (one button that starts the lab, runs the attacks and follows them to the alerts).
 
 ## Start here
 
@@ -202,7 +202,7 @@ Example audit entry:
 
 ## Web console
 
-A browser version of the triage workflow, for analysts who are not in Discord. It reuses the bot's incident store, hunt templates, enrichment, assistant, role tiers and audit log. It has its own accounts and cannot isolate a host. The dashboard has live cards (alerts per hour, severity, vulnerabilities, top ATT&CK techniques, host health), and the assistant is a small animated robot whose mood follows the open incidents. Setup, tiers and security notes are in [docs/web-console.md](docs/web-console.md).
+A browser version of the triage workflow, for analysts who are not in Discord. It reuses the bot's incident store, hunt templates, enrichment, assistant, role tiers and audit log. It has its own accounts and cannot isolate a host. The dashboard has live cards (alerts per hour, severity, vulnerabilities, top ATT&CK techniques, host health), and the assistant is a small animated robot whose mood follows the open incidents. Started with `-Demo`, it also has a Demo page that runs the whole detection demo from one button (see [docs/demo-mode.md](docs/demo-mode.md)). Setup, tiers and security notes are in [docs/web-console.md](docs/web-console.md).
 
 ![The console dashboard in mock mode](docs/screenshots/console-dashboard.png)
 

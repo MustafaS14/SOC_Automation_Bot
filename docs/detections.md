@@ -139,7 +139,7 @@ The table shows the first two alerts. The other six use the same schedule, trigg
 | Title | `Discovery burst: several reconnaissance commands in ten minutes` | `Masquerading process: ./splunkd from home directory` |
 | Schedule | Cron `*/5 * * * *`, last 15 minutes | Cron `*/5 * * * *`, last 15 minutes |
 | Trigger | Results greater than 0, *For each result* | Results greater than 0, *For each result* |
-| Throttle | Field `host`, 30 minutes (the repo default; `infra/siem/splunk/install_alerts.sh 5m` installs a shorter one for demos) | Field `host`, 30 minutes (same) |
+| Throttle | Field `host`, 30 minutes (the repo default; `infra/siem/splunk/install_alerts.sh 15m` installs a shorter one for demos, and the Demo page's lab start-up sets 15 minutes. Do not go below 15, the lookback, or the same events post repeat cards) | Field `host`, 30 minutes (same) |
 | Severity | Medium (in the search) | High (in the search and Splunk level 4) |
 | Action | *Add to Triggered Alerts*, plus the custom action `soc_bot_webhook` that posts to the bot's webhook with the `X-Webhook-Secret` header (see [`soc_bot_alert`](../infra/siem/splunk/soc_bot_alert/README.md); enabled by `action.soc_bot_webhook = 1` in `savedsearches.conf`) | The same |
 | Sharing | App (admin read and write, everyone read) | App |
