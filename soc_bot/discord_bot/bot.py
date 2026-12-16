@@ -36,6 +36,7 @@ from .checks import AccessDenied
 from .cogs import AskCog, EnrichmentCog, GeneralCog, HuntCog, IncidentCog, ResponseCog
 
 log = logging.getLogger("soc_bot")
+FOLLOWUP_TIMEOUT = 90.0  # seconds a first-response or triage note may take before the next alert goes ahead
 
 MOCK_BANNER = (
     "*" * 72,
@@ -68,6 +69,9 @@ class SocBot(commands.Bot):
         self._splunk_http: httpx.AsyncClient | None = None
         self._web_runner: web.AppRunner | None = None
         self._tasks: set[asyncio.Task[None]] = set()
+        # One alert at a time: the alert card, then its own follow-up cards, then the next alert. asyncio locks are
+        # first come, first served, so alerts keep the order they arrived in.
+        self._delivery_lock = asyncio.Lock()
         self.store: IncidentStore
         self.splunk: Any = None
         self.hec: Any = None
@@ -174,14 +178,31 @@ class SocBot(commands.Bot):
             return
         channel = self.get_channel(channel_id)
         if isinstance(channel, discord.abc.Messageable):
-            embed = embeds.incident_detail(incident)
-            if self.settings.mock_mode:
-                embed.set_footer(text="MOCK MODE")
-            await channel.send(embed=embed, view=alert_view(incident))
-            if self.assistant is not None:
-                self._spawn(self._post_triage_note(incident, channel))
+            # Returns at once, so Splunk's webhook call is never held up by the lookups below.
+            self._spawn(self._deliver(incident, channel))
+
+    async def _deliver(self, incident: Incident, channel: discord.abc.Messageable) -> None:
+        """Posts one alert and its follow-ups in order, holding the line so the next alert waits its turn."""
+        async with self._delivery_lock:
+            try:
+                embed = embeds.incident_detail(incident)
+                if self.settings.mock_mode:
+                    embed.set_footer(text="MOCK MODE")
+                await channel.send(embed=embed, view=alert_view(incident))
+            except Exception:
+                log.exception("Alert #%s could not be posted", incident.id)
+                return
+            followups = []
             if incident.severity in self.settings.first_response_severities:
-                self._spawn(self._first_response(incident, channel))
+                followups.append(self._first_response(incident, channel))
+            if self.assistant is not None:
+                followups.append(self._post_triage_note(incident, channel))
+            for coro in followups:
+                try:
+                    # A hung lookup must not hold up every alert behind it.
+                    await asyncio.wait_for(coro, FOLLOWUP_TIMEOUT)
+                except asyncio.TimeoutError:
+                    log.warning("A follow-up for incident #%s took over %ss and was skipped", incident.id, FOLLOWUP_TIMEOUT)
 
     async def _first_response(self, incident: Incident, channel: discord.abc.Messageable) -> None:
         """Read-only hunts and IP enrichment for a new alert. Failures never affect the alert itself."""

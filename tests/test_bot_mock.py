@@ -1,3 +1,4 @@
+import asyncio
 import logging
 from types import SimpleNamespace
 
@@ -53,13 +54,19 @@ class FakeChannel(discord.abc.Messageable):
 
 async def post(mock_mode):
     channel = FakeChannel()
+    spawned = []
     fake_bot = SimpleNamespace(
         settings=SimpleNamespace(alert_channel_id=9, mock_mode=mock_mode, first_response_severities=()),
         is_ready=lambda: True,
         get_channel=lambda channel_id: channel,
         assistant=None,
+        _delivery_lock=asyncio.Lock(),
+        _spawn=spawned.append,
     )
+    fake_bot._deliver = lambda inc, ch: SocBot._deliver(fake_bot, inc, ch)
     await SocBot.post_alert(fake_bot, Incident(id=3, rule="r", severity="High", status="New"))
+    for coro in spawned:
+        await coro
     return channel.sent
 
 
