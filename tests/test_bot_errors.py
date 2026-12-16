@@ -87,7 +87,7 @@ def test_incident_embeds_escape_splunk_supplied_text():
     )
     embed = embeds.incident_detail(incident)
     assert "[click here](" not in embed.title and "[click here](" not in embed.description
-    assert "**h**" not in embed.fields[2].value + embed.fields[3].value
+    assert "**h**" not in " ".join(f.value for f in embed.fields)
     assert "[click here](" not in embeds.incident_list([incident], "open", None).description
 
 

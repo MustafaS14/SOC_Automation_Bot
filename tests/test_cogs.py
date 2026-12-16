@@ -215,7 +215,7 @@ async def test_ack_notice_escapes_the_actor_name(store, alert_env):
     assert "**admin**" not in text and "[click](" not in text and "||s||" not in text
     assert "acknowledged by" in text and "\\[click\\]" in text
     assert (await store.get(1)).assignee == EVIL_NAME  # stored as typed; escaped only when rendered
-    assert "[click](" not in embeds.incident_detail(await store.get(1)).fields[2].value
+    assert "[click](" not in " ".join(f.value for f in embeds.incident_detail(await store.get(1)).fields)
 
 
 def _buttons(**fields):
