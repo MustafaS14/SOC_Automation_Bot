@@ -8,6 +8,7 @@ looking one up reveals nothing about the lab; it is context for the analyst and 
 from __future__ import annotations
 
 import logging
+import re
 from dataclasses import dataclass, field
 from typing import Any
 
@@ -25,6 +26,90 @@ MAX_COMMENT_ROWS = 5
 MAX_CVES = 3
 VULN_CAVEAT = "Context only, from the last scan: it does not show that the alert relates to any of them."
 CVE_CAVEAT = "Context only: a CVE named in the evidence does not show that the host is vulnerable."
+
+
+FRIENDLY_HUNTS = {HOST_HUNT: "Commands run on the host", IP_HUNT: "Events mentioning the source IP"}
+_NOUNS = {HOST_HUNT: "commands on the host", IP_HUNT: "events from the source IP"}
+MAX_SHOWN = 3
+LINE_WIDTH = 110
+
+
+def _audit_value(raw: str, key: str) -> str | None:
+    match = re.search(rf'\b{key}=(?:"([^"]*)"|(\S+))', raw)
+    if not match:
+        return None
+    value = match.group(1) if match.group(1) is not None else match.group(2).strip("'")
+    if match.group(1) is None and len(value) >= 2 and len(value) % 2 == 0 and re.fullmatch(r"[0-9A-F]+", value):
+        try:  # auditd writes values with odd characters as hex
+            return bytes.fromhex(value).decode("utf-8", "replace").replace("\x00", " ").strip()
+        except ValueError:
+            return value
+    return value
+
+
+def readable(row: dict[str, Any]) -> str:
+    """One short human-readable line for a hunt row: the command, or a plain summary of an audit/log event."""
+    cmd = row.get("cmd")
+    if cmd:
+        return str(cmd).replace("\n", " ")
+    raw = str(row.get("_raw") or "").replace("\n", " ")
+    kind = re.search(r"\btype=([A-Z_]+)", raw)
+    if not kind:
+        return raw
+    name = kind.group(1)
+    if name == "EXECVE":
+        args = [_audit_value(raw, f"a{i}") for i in range(8)]
+        words = [a for a in args if a]
+        return "ran: " + " ".join(words) if words else "ran a command"
+    parts = [name.replace("_", " ").lower()]
+    result = _audit_value(raw, "res")
+    if result and result != "?":
+        parts.append({"0": "failed", "1": "ok"}.get(result, result))
+    user = _audit_value(raw, "acct")
+    if user:
+        parts.append(f"user {user}")
+    addr = _audit_value(raw, "addr")
+    if addr and addr != "?":
+        parts.append(f"from {addr}")
+    return ", ".join(parts) if len(parts) > 1 else raw
+
+
+def readable_lines(rows: list[dict[str, Any]], limit: int = MAX_SHOWN) -> tuple[list[str], int]:
+    """Up to `limit` distinct lines (repeats counted as xN) and how many rows are not shown."""
+    counts: dict[str, int] = {}
+    stamps: dict[str, str] = {}
+    for row in rows:
+        text = readable(row)
+        counts[text] = counts.get(text, 0) + 1
+        stamps.setdefault(text, str(row.get("_time", ""))[11:19])
+    lines = []
+    shown = 0
+    for text, count in list(counts.items())[:limit]:
+        times = f"{stamps[text]}  " if stamps[text] else ""
+        again = f"  (x{count})" if count > 1 else ""
+        lines.append(f"{times}{text}"[: LINE_WIDTH - len(again)] + again)
+        shown += count
+    return lines, len(rows) - shown
+
+
+def glance(result: "FirstResponse") -> str:
+    """One line with the headline of each check, so the card can be read without opening the details."""
+    parts = []
+    for hunt in result.hunts:
+        noun = _NOUNS.get(hunt.name, hunt.label.lower())
+        if hunt.rows is None:
+            parts.append(f"{noun}: search failed")
+        else:
+            parts.append(f"{len(hunt.rows)} {noun}")
+    if result.report is not None:
+        parts.append(f"source IP {result.report.verdict}")
+    elif result.enrich_error:
+        parts.append("source IP not checked")
+    if result.vulns is not None and result.vulns.scanned:
+        parts.append(f"{result.vulns.fixable} fixable CVEs on the host")
+    if result.cves:
+        parts.append(f"{len(result.cves)} CVE named")
+    return " | ".join(parts) if parts else "nothing to check for this alert"
 
 
 def row_text(row: dict[str, Any]) -> str:
@@ -121,7 +206,7 @@ def summary(result: FirstResponse) -> str:
             continue
         lines.append(f"- {hunt.label}: {len(hunt.rows)} event(s).")
         for row in hunt.rows[:MAX_COMMENT_ROWS]:
-            lines.append(f"    {row.get('_time', '')} {row_text(row)[:160]}".rstrip())
+            lines.append(f"    {row.get('_time', '')} {readable(row)[:160]}".rstrip())
     if result.report is not None:
         report = result.report
         parts = [f"verdict {report.verdict}"]

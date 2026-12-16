@@ -6,6 +6,8 @@ from typing import Any
 import discord
 from discord.utils import escape_markdown, format_dt
 
+from ..explain import explain, short_name
+from ..first_response import FRIENDLY_HUNTS, glance, readable_lines
 from ..models import CveReport, Incident, IntelReport, IpReport, IsolationResult, VulnReport
 
 SEVERITY_COLORS = {
@@ -68,22 +70,35 @@ def incident_list(incidents: list[Incident], status: str, severity: str | None) 
 
 
 def incident_detail(incident: Incident) -> discord.Embed:
+    explanation = explain(incident.rule)
+    if explanation:
+        description = (
+            f"**What happened**\n{explanation.what}\n\n"
+            f"**Why it matters**\n{explanation.why}\n\n"
+            f"**What to do next**\n{explanation.next}"
+        )
+    else:
+        description = md(incident.description, 1000) or None
     embed = discord.Embed(
-        title=_t(f"#{incident.id} - {md(incident.rule, 240)}", 256),
+        title=_t(f"#{incident.id} - {md(short_name(incident.rule), 240)}", 256),
         url=incident.url,
-        description=md(incident.description, 1000) or None,
+        description=description,
         color=SEVERITY_COLORS.get(incident.severity, discord.Color.default()),
     )
+    owner = f"assigned to {md(incident.assignee, 60)}" if incident.assignee else "unassigned"
     embed.add_field(name="Severity", value=incident.severity)
-    embed.add_field(name="Status", value=incident.status)
-    embed.add_field(name="Assignee", value=md(incident.assignee, 100) if incident.assignee else "unassigned")
-    embed.add_field(name="Host", value=md(incident.host, 100) if incident.host else "n/a")
-    embed.add_field(name="Source IP", value=f"`{incident.src_ip}`" if incident.src_ip else "n/a")
-    embed.add_field(name="Created", value=_when(incident.created))
+    embed.add_field(name="Status", value=f"{incident.status}, {owner}")
+    embed.add_field(name="When", value=_when(incident.created))
+    if incident.host:
+        embed.add_field(name="Host", value=md(incident.host, 100))
+    if incident.src_ip:
+        embed.add_field(name="Source IP", value=f"`{incident.src_ip}`")
     if incident.repeats:
         embed.add_field(name="Repeats", value=f"{incident.repeats} more alert(s) folded in")
     if incident.techniques:
         embed.add_field(name="ATT&CK", value=", ".join(f"`{t}`" for t in incident.techniques), inline=False)
+    if explanation and incident.description:
+        embed.add_field(name="Technical detail", value=md(incident.description, 600), inline=False)
     if incident.classification:
         embed.add_field(name="Classification", value=_label(incident.classification))
     if incident.comments:
@@ -301,34 +316,40 @@ def ai_answer(question: str, text: str) -> discord.Embed:
 def first_response(incident_id: int, result: Any) -> discord.Embed:
     embed = discord.Embed(
         title=f"First response for #{incident_id}", color=discord.Color.blurple(),
-        description=f"Read-only lookups, last {result.window}.",
+        description=f"**At a glance:** {glance(result)}\n-# Automatic, read-only checks over the last {result.window}.",
     )
     for hunt in result.hunts:
+        title = FRIENDLY_HUNTS.get(hunt.name, hunt.label)
         if hunt.rows is None:
-            embed.add_field(name=_t(hunt.label, 250), value=f"Search failed ({md(hunt.error, 100)}).", inline=False)
-        elif not hunt.rows:
-            embed.add_field(name=_t(hunt.label, 250), value="No events found.", inline=False)
-        else:
-            lines = []
-            for row in hunt.rows[:3]:
-                raw = str(row.get("cmd") or row.get("_raw") or "").replace("\n", " ").replace("```", "'''")
-                lines.append(f"{str(row.get('_time', ''))[:19]} {raw}"[:200])
-            body = "\n".join(lines)
             embed.add_field(
-                name=_t(f"{hunt.label} ({len(hunt.rows)})", 250), value=f"```\n{_t(body, 900)}\n```", inline=False,
+                name=_t(title, 250),
+                value=f"Could not run this search ({md(hunt.error, 100)}). Check that the bot can reach Splunk.",
+                inline=False,
+            )
+        elif not hunt.rows:
+            embed.add_field(name=_t(title, 250), value=f"Nothing found in the last {result.window}.", inline=False)
+        else:
+            lines, hidden = readable_lines(hunt.rows)
+            if hidden:
+                lines.append(f"...and {hidden} more in Splunk")
+            body = "\n".join(lines).replace("```", "\'\'\'")
+            embed.add_field(
+                name=_t(f"{title} ({len(hunt.rows)})", 250), value=f"```\n{_t(body, 900)}\n```", inline=False,
             )
     for note in result.notes:
         embed.add_field(name="Note", value=md(note, 300), inline=False)
     report = result.report
     if report is not None:
         parts = [f"**{report.verdict}**"]
+        if report.verdict == "Internal":
+            parts.append("a private address, so nothing was sent to outside services")
         if report.abuse_score is not None:
             parts.append(f"AbuseIPDB {report.abuse_score}/100")
         if report.vt_malicious is not None:
             parts.append(f"VirusTotal {report.vt_malicious} malicious")
         embed.add_field(name=f"Source IP {md(report.ip, 60)}", value=" - ".join(parts), inline=False)
     elif result.enrich_error:
-        embed.add_field(name="Source IP", value=f"Enrichment failed ({md(result.enrich_error, 100)}).", inline=False)
+        embed.add_field(name="Source IP", value=f"Could not check this address ({md(result.enrich_error, 100)}).", inline=False)
     if result.cves:
         lines = [f"**{found.cve_id}** - {md(found.brief, 120)}" for found in result.cves]
         lines.append("Context only: a CVE named in the evidence does not show that the host is vulnerable.")
