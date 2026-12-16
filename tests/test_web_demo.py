@@ -697,6 +697,7 @@ def test_the_full_button_starts_the_lab_in_mock_style_runs(stack):
 
 def test_the_status_endpoint_is_not_written_to_the_audit_log(stack):
     admin, _ = login(stack.app, "admin")
+    wait_for(lambda: any(e["action"] == "auth.login" for e in stack.audit()))  # the login is written a moment later
     before = len(stack.audit())
     for _ in range(3):
         admin.get("/demo/status.json")
