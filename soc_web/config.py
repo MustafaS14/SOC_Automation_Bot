@@ -68,6 +68,7 @@ class WebSettings:
     demo_caldera_url: str = ""
     demo_caldera_key: str = ""
     demo_caldera_adversary: str = "SOC demo discovery"
+    demo_caldera_adversary_all: str = "SOC full coverage"
     demo_caldera_group: str = "red"
     # Where the lab's other machines are, for the "start the lab" button (same demo key; each VM limits it to one script).
     demo_siem_ssh_host: str = "192.168.56.10"
@@ -109,6 +110,7 @@ class WebSettings:
             demo_caldera_url=os.getenv("DEMO_CALDERA_URL", "").strip(),
             demo_caldera_key=os.getenv("DEMO_CALDERA_KEY", "").strip(),
             demo_caldera_adversary=os.getenv("DEMO_CALDERA_ADVERSARY", "SOC demo discovery").strip(),
+            demo_caldera_adversary_all=os.getenv("DEMO_CALDERA_ADVERSARY_ALL", "SOC full coverage").strip(),
             demo_caldera_group=os.getenv("DEMO_CALDERA_GROUP", "red").strip(),
             demo_siem_ssh_host=os.getenv("DEMO_SIEM_SSH_HOST", "192.168.56.10").strip(),
             demo_siem_ssh_user=os.getenv("DEMO_SIEM_SSH_USER", "soc-siem").strip(),
@@ -162,8 +164,8 @@ class WebSettings:
                     raise ConfigError("DEMO_CALDERA_URL must look like http://192.168.56.30:8888")
                 if not mock_mode and not self.demo_caldera_key:
                     raise ConfigError("DEMO_CALDERA_URL needs DEMO_CALDERA_KEY: Caldera's red API key (see docs/demo-mode.md).")
-                if not self.demo_caldera_adversary or not re.fullmatch(r"[A-Za-z0-9._ -]{1,64}", self.demo_caldera_group):
-                    raise ConfigError("DEMO_CALDERA_ADVERSARY and DEMO_CALDERA_GROUP must be set (group: letters, digits, . _ -).")
+                if not self.demo_caldera_adversary or not self.demo_caldera_adversary_all or not re.fullmatch(r"[A-Za-z0-9._ -]{1,64}", self.demo_caldera_group):
+                    raise ConfigError("DEMO_CALDERA_ADVERSARY, DEMO_CALDERA_ADVERSARY_ALL and DEMO_CALDERA_GROUP must be set (group: letters, digits, . _ -).")
         if min(self.session_hours, self.max_failed_logins, self.lockout_minutes) < 1:
             raise ConfigError(
                 "SOC_WEB_SESSION_HOURS, SOC_WEB_MAX_FAILED_LOGINS and SOC_WEB_LOCKOUT_MINUTES must be at least 1."

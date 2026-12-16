@@ -10,18 +10,20 @@
 {% else %}
 <div class="panel" id="demo" data-status="{{ url_for('demo_status') }}">
   <h2>Run the detection demo on {{ snap.host }}</h2>
-  <p>Three ways to run it. Nothing you type is ever sent: the console starts fixed scripts only, and the victim limits the demo key to one script.</p>
+  <p>Four ways to run it. Nothing you type is ever sent: the console starts fixed scripts only, and the victim limits the demo key to one script.</p>
   <ul class="demo-modes">
-    <li><strong>Start the lab and run everything.</strong> Runs the start script on <code>soc-siem</code>, <code>soc-attacker</code> and <code>soc-victim</code>, waits until Splunk, the bot, Caldera and the audit services answer (Splunk takes up to 15 minutes on a cold start), then does the Caldera attack below. The VMs must already be powered on in VirtualBox.</li>
-    <li><strong>Caldera attack.</strong> Creates a fresh Caldera agent on the victim, starts the <code>{{ adversary }}</code> operation in Caldera, and follows it to the incident. This is the full story, and takes about a minute longer to start.</li>
+    <li><strong>Start the lab and run everything.</strong> Runs the start script on <code>soc-siem</code>, <code>soc-attacker</code> and <code>soc-victim</code>, waits until Splunk, the bot, Caldera and the audit services answer (Splunk takes up to 15 minutes on a cold start), then runs the <code>{{ adversary_all }}</code> operation: all six attacks below. The VMs must already be powered on in VirtualBox.</li>
+    <li><strong>All six attacks.</strong> For when the lab is already up. A fresh agent runs the <code>{{ adversary_all }}</code> operation: reconnaissance, hiding the shell history, cron persistence, a new local user, a root shell through sudo, and an SSH brute force. About {{ expected }} incidents follow: those six, plus one the agent's own start raises. They are listed below as they arrive.</li>
+    <li><strong>Recon attack only.</strong> Creates a fresh Caldera agent on the victim, starts the <code>{{ adversary }}</code> operation in Caldera, and follows it to the one Discovery incident. A shorter version of the Caldera story, and takes about a minute longer to start than the fixed commands.</li>
     <li><strong>Fixed commands.</strong> Sends five reconnaissance commands (<code>{% for c in commands %}{{ c }}{% if not loop.last %}, {% endif %}{% endfor %}</code>) straight over SSH. Predictable, and the fallback if Caldera misbehaves.</li>
   </ul>
-  <p class="muted">The detection counts commands in fixed ten-minute slots (:00, :10, :20 ...). A run waits for a safe point in the slot when fewer than {{ margin }} seconds are left ({{ caldera_margin }} for Caldera). Splunk then checks every five minutes, so the incident usually appears within about six minutes. Run again only after the alert's 30-minute throttle for the host has passed, or use <code>install_alerts.sh 5m</code> for demos.</p>
+  <p class="muted">The detection counts commands in fixed ten-minute slots (:00, :10, :20 ...). A run waits for a safe point in the slot when fewer than {{ margin }} seconds are left ({{ caldera_margin }} for Caldera). Splunk then checks every five minutes, so the incident usually appears within about six minutes. Each alert has its own throttle per host (15 minutes when the lab is started from this page), so run again only after that has passed.</p>
   <form method="post" action="{{ url_for('demo_run') }}" class="demo-form">
     <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
     <label class="check"><input type="checkbox" name="confirm" value="yes"> This attack may run on my own lab victim.</label>
     <button class="primary" type="submit" name="mode" value="full" id="demo-run-full" {% if not snap.can_run or not snap.lab %}disabled{% endif %}>Start the lab and run everything</button>
-    <button type="submit" name="mode" value="caldera" id="demo-run" {% if not snap.can_run or not snap.caldera %}disabled{% endif %}>Run the Caldera attack</button>
+    <button type="submit" name="mode" value="all" id="demo-run-all" {% if not snap.can_run or not snap.caldera %}disabled{% endif %}>Run all six attacks</button>
+    <button type="submit" name="mode" value="caldera" id="demo-run" {% if not snap.can_run or not snap.caldera %}disabled{% endif %}>Run the recon attack only</button>
     <button type="submit" name="mode" value="commands" id="demo-run-commands" {% if not snap.can_run %}disabled{% endif %}>Run the fixed commands</button>
   </form>
   {% if not snap.lab %}<p class="muted">The start-the-lab button is off: start the console with <code>-Demo -StartLab</code> after installing the start-up key on each VM (see <code>docs/demo-mode.md</code>).</p>{% endif %}
@@ -40,6 +42,10 @@
   <p id="demo-incident" class="demo-incident" {% if not snap.incident %}hidden{% endif %}>
     {% if snap.incident %}<a href="{{ url_for('incident', incident_id=snap.incident.id) }}">Open incident #{{ snap.incident.id }}</a>{% endif %}
   </p>
+  <div id="demo-all" class="demo-all" {% if not snap.incidents %}hidden{% endif %}>
+    <p id="demo-all-count" class="demo-status">{% if snap.incidents %}{{ snap.incidents|length }} incidents so far (about {{ expected }} expected){% endif %}</p>
+    <ul id="demo-all-list">{% for inc in snap.incidents %}<li><a href="{{ url_for('incident', incident_id=inc.id) }}">#{{ inc.id }}</a> {{ inc.rule }}</li>{% endfor %}</ul>
+  </div>
 </div>
 {% endif %}
 {% endblock %}

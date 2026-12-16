@@ -54,8 +54,9 @@ STAGES = (
      "The agent is a small program on the victim that asks Caldera for work every few seconds. Without it, "
      "Caldera has nobody to give the attack to."),
     ("operation", "Caldera runs the attack operation",
-     "An operation tells the agent which steps to run. This one runs reconnaissance commands, the same first moves "
-     "a real intruder makes after getting in."),
+     "An operation tells the agent which steps to run. The recon attack runs reconnaissance commands, the same first "
+     "moves a real intruder makes. The six-attack run adds hiding history, cron persistence, a new user, a root shell "
+     "and an SSH brute force."),
     ("sent", "The commands run on the victim",
      "The victim's audit system (auditd) writes a record for every command that is run."),
     ("splunk", "The commands are recorded in Splunk",
@@ -73,7 +74,10 @@ LAB_ROLES = ("siem", "attacker", "victim")
 LAB_NAMES = {"siem": "Splunk and the bot", "attacker": "Caldera", "victim": "the victim's audit services"}
 CALDERA_MARGIN = 150  # a Caldera operation takes a minute or more to reach the victim, so it needs more of the slot
 OP_POLL = 4.0
-OP_POLLS = 60  # about four minutes
+OP_POLLS = 100  # about seven minutes: the six-attack operation takes two to three
+EXPECTED_ALL = 7  # six attacks, plus the agent's own start (a masquerading alert)
+ATTACK_MODES = ("caldera", "all", "full")  # the modes that go through Caldera
+ALL_SIX_MODES = ("all", "full")  # the modes that run the full-coverage adversary
 AGENT_POLLS = 12
 AGENT_ALIVE = 120  # an agent that checked in within this many seconds is alive
 
@@ -150,9 +154,10 @@ class CalderaClient:
     PLANNER = "aaa7c857-37a0-4c4a-85f7-4e9f7f30e31a"  # Caldera's built-in atomic planner
     SOURCE = "ed32b9c3-9593-4c33-b0db-e2007315096b"  # its built-in basic fact source
 
-    def __init__(self, *, url: str, key: str, adversary: str, group: str, host: str, timeout: float = 15.0):
+    def __init__(self, *, url: str, key: str, adversary: str, group: str, host: str, adversary_all: str = "SOC full coverage",
+                 timeout: float = 15.0):
         self._url, self._key, self._timeout = url.rstrip("/"), key, timeout
-        self.adversary, self.group, self.host = adversary, group, host
+        self.adversary, self.adversary_all, self.group, self.host = adversary, adversary_all, group, host
 
     async def _call(self, method: str, path: str, body: dict[str, Any] | None = None) -> Any:
         import httpx  # imported here so the console starts without it when the demo is off
@@ -186,14 +191,15 @@ class CalderaClient:
                 return True
         return False
 
-    async def start_operation(self, label: str) -> str:
-        """Starts the demo adversary on the group and returns the operation id."""
+    async def start_operation(self, label: str, everything: bool = False) -> str:
+        """Starts the demo adversary (or, with `everything`, the six-attack one) on the group; returns the operation id."""
+        wanted = self.adversary_all if everything else self.adversary
         adversary_id = None
         for adv in await self._call("GET", "/api/v2/adversaries"):
-            if adv.get("name") == self.adversary:
+            if adv.get("name") == wanted:
                 adversary_id = adv.get("adversary_id")
         if not adversary_id:
-            raise APIError("Caldera", 404, f'Caldera has no adversary named "{self.adversary}". See attack-scenarios/02.')
+            raise APIError("Caldera", 404, f'Caldera has no adversary named "{wanted}". See attack-scenarios/02.')
         made = await self._call("POST", "/api/v2/operations", {
             "name": f"SOC demo {label}", "adversary": {"adversary_id": adversary_id}, "group": self.group,
             "auto_close": True, "state": "running", "autonomous": 1, "planner": {"id": self.PLANNER},
@@ -220,7 +226,7 @@ class MockCaldera:
     async def agent_alive(self) -> bool:
         return True
 
-    async def start_operation(self, label: str) -> str:
+    async def start_operation(self, label: str, everything: bool = False) -> str:
         self._started = self._wall()
         return "mock-operation"
 
@@ -302,6 +308,17 @@ class LiveTracker:
         return None
 
 
+    async def incidents_since(self, since: float) -> list[dict[str, Any]]:
+        """Every incident for the host that was opened, or had a repeat folded in, after `since` (any rule)."""
+        incidents = await asyncio.wait_for(self._b.store.list("all", None, 40), PROBE_TIMEOUT)
+        found = []
+        for inc in incidents:
+            touched = _epoch(inc.updated) or _epoch(inc.created)
+            if (inc.host or "").lower() == self._host.lower() and touched is not None and touched >= since - 2:
+                found.append({"id": inc.id, "rule": inc.rule[:120], "severity": inc.severity, "status": inc.status})
+        return sorted(found, key=lambda i: i["id"])
+
+
 class MockTracker:
     """Mock mode: the stages advance on a timer, using the newest demo incident as the result."""
 
@@ -320,11 +337,18 @@ class MockTracker:
         inc = newest[0]
         return {"id": inc.id, "rule": inc.rule[:120], "severity": inc.severity, "status": inc.status}
 
+    async def incidents_since(self, since: float) -> list[dict[str, Any]]:
+        if self._wall() - since < 8:
+            return []
+        shown = await self._b.store.list("all", None, EXPECTED_ALL)
+        return sorted(({"id": i.id, "rule": i.rule[:120], "severity": i.severity, "status": i.status} for i in shown),
+                      key=lambda i: i["id"])
+
 
 class DemoController:
     """The demo's state, shared by the page and its status endpoint. All of it lives in memory."""
 
-    MODES = ("commands", "caldera", "full")
+    MODES = ("commands", "caldera", "all", "full")
 
     def __init__(self, backends: Any, commands: Any, tracker: Any, *, host: str, caldera: Any = None, lab: Any = None,
                  wall: Callable[[], float] = time.time,
@@ -357,6 +381,8 @@ class DemoController:
         self._kinds: int | None = None
         self._splunk_failed = False
         self._incident: dict[str, Any] | None = None
+        self._began: float | None = None
+        self._incidents: list[dict[str, Any]] = []
 
     # ---- starting a run ---------------------------------------------------------------------------------
 
@@ -364,7 +390,7 @@ class DemoController:
         """Begin a run, or say why not. `audit(outcome, detail)` is called once, when the run ends."""
         if mode not in self.MODES:
             return False, "Unknown demo mode."
-        if mode in ("caldera", "full") and self._caldera is None:
+        if mode in ATTACK_MODES and self._caldera is None:
             return False, "The Caldera demo is not set up. See docs/demo-mode.md."
         if mode == "full" and self._lab is None:
             return False, "Starting the lab from the console is not set up. See docs/demo-mode.md."
@@ -380,12 +406,12 @@ class DemoController:
             generation = self._generation
             self.mode = mode
             # A full run starts the lab first, which takes minutes, so its safe point is worked out afterwards.
-            self.start_at = now if mode == "full" else start_time(now, CALDERA_MARGIN if mode == "caldera" else SAFE_MARGIN)
+            self.start_at = now if mode == "full" else start_time(now, CALDERA_MARGIN if mode in ATTACK_MODES else SAFE_MARGIN)
             self.state = "waiting" if self.start_at > now + 1 else "running"
             self._checked = None
         self._b.runner.spawn(self._execute(generation, audit))
         wait = int(self.start_at - now)
-        what = {"caldera": "the Caldera attack", "full": "the lab start-up"}.get(mode, "the commands")
+        what = {"caldera": "the Caldera attack", "all": "the six attacks", "full": "the lab start-up"}.get(mode, "the commands")
         return True, (f"Waiting {wait} seconds for the next detection slot, then {what} runs."
                       if wait > 1 else f"Running {what} now.")
 
@@ -418,6 +444,7 @@ class DemoController:
             self.phase = "agent"
         # A fresh agent every run, so the audience sees one being created. The script replaces an agent that this
         # login started; it never leaves two running, because every step of an operation would run twice.
+        self._began = self._wall()
         self._note(generation, agent="Creating a fresh Caldera agent on the victim over SSH")
         await self._commands.start_agent()
         alive = False
@@ -434,15 +461,15 @@ class DemoController:
             self._since = self._wall()
         self._note(generation, operation="Starting the operation in Caldera")
         stamp = datetime.fromtimestamp(self._wall(), timezone.utc).strftime("%H:%M:%S")
-        op_id = await caldera.start_operation(stamp)
+        op_id = await caldera.start_operation(stamp, self.mode in ALL_SIX_MODES)
         for _ in range(OP_POLLS):
             status = await caldera.operation(op_id)
-            self._note(generation, operation=f"Running: {status['done']} of {status['total'] or '?'} steps finished")
+            self._note(generation, operation=f"Running: {status['done']} of {status['total'] or '?'} attack steps finished")
             if status["state"] == "finished":
                 self._note(generation, operation="Finished")
                 return
             await self._sleep(OP_POLL)
-        raise APIError("Demo", 504, "The operation did not finish within four minutes. Check Caldera.")
+        raise APIError("Demo", 504, "The operation did not finish within seven minutes. Check Caldera.")
 
     async def _execute(self, generation: int, audit: Callable[[str, str], None]) -> None:
         assert self.start_at is not None
@@ -468,7 +495,7 @@ class DemoController:
                     await self._sleep(delay)
                 with self._lock:
                     self.state = "running"
-            if mode in ("caldera", "full"):
+            if mode in ATTACK_MODES:
                 await self._run_caldera(generation)
             else:
                 self._since = self._wall()
@@ -478,7 +505,7 @@ class DemoController:
             log.warning("Demo run failed: %s", detail)
             with self._lock:
                 if generation == self._generation:
-                    self.failed_stage = self.phase if mode in ("caldera", "full") else "sent"
+                    self.failed_stage = self.phase if mode in ATTACK_MODES else "sent"
                     self.state, self.message = "error", str(detail)[:200]
             audit("error", f"{mode}: {str(detail)[:190]}")
             return
@@ -489,7 +516,8 @@ class DemoController:
             self._cooldown_until = max(window_end(self.start_at), window_end(self.sent_at))
             self.state = "sent"
         audit("success", f"{len(COMMANDS)} commands sent" if mode == "commands" else
-              ("Lab started and Caldera operation finished" if mode == "full" else "Caldera operation finished"))
+              ({"full": "Lab started and all six attacks finished", "all": "All six attacks finished"}.get(
+                  mode, "Caldera operation finished")))
 
     # ---- following the run ------------------------------------------------------------------------------
 
@@ -502,21 +530,30 @@ class DemoController:
             except Exception as exc:  # noqa: BLE001 - unknown, never "nothing happened"
                 failed = True
                 log.warning("Demo tracker could not read Splunk: %s", type(exc).__name__)
-            incident = self._incident
+            incident, listed = self._incident, self._incidents
             try:
                 incident = incident or await self._tracker.incident_since(since)
             except Exception as exc:  # noqa: BLE001
                 log.warning("Demo tracker could not read incidents: %s", type(exc).__name__)
+            if self.mode in ALL_SIX_MODES:
+                try:
+                    listed = await self._tracker.incidents_since(self._began or since)
+                except Exception as exc:  # noqa: BLE001
+                    log.warning("Demo tracker could not list incidents: %s", type(exc).__name__)
             with self._lock:
                 if generation == self._generation:
                     self._kinds, self._splunk_failed, self._incident = kinds, failed, incident
+                    self._incidents = listed
         finally:
             self._refreshing = False
 
     def _follow(self, now: float) -> None:
         """Start a look in the background when a run is being followed and the last look is old enough."""
         with self._lock:
-            if self.state != "sent" or self._incident or self._refreshing:
+            if self.state != "sent" or self._refreshing:
+                return
+            if self._incident and not (self.mode in ALL_SIX_MODES and len(self._incidents) < EXPECTED_ALL
+                                       and self.sent_at and now - self.sent_at <= GIVE_UP):
                 return
             if self._checked is not None and now - self._checked < self._refresh_every:
                 return
@@ -532,6 +569,7 @@ class DemoController:
             kinds, failed, incident = self._kinds, self._splunk_failed, copy.deepcopy(self._incident)
             start_at, message, cooldown = self.start_at, self.message, self._cooldown_until
             notes, failed_stage, lab_done = dict(self.notes), self.failed_stage, self.lab_done
+            listed = copy.deepcopy(self._incidents)
         stages = {key: {"key": key, "label": label, "why": why, "state": "pending", "detail": ""}
                   for key, label, why in STAGES}
         nxt = next_alert_check(sent_at + 10) if sent_at else None
@@ -550,7 +588,7 @@ class DemoController:
         elif state in ("running", "sent", "error") and not (mode == "full" and not lab_done):
             stages["window"].update(state="done")
         if state in ("running", "sent", "error"):
-            if mode in ("caldera", "full"):
+            if mode in ATTACK_MODES:
                 order = ("agent", "operation")
                 for key in order:
                     stages[key]["detail"] = notes.get(key, "")
@@ -591,7 +629,7 @@ class DemoController:
                 stages["incident"].update(state="done", detail=f"Incident #{incident['id']}: {incident['rule']}")
             elif sent_at and now - sent_at > GIVE_UP:
                 stages["alert"].update(state="failed", detail=(
-                    "Nothing after 15 minutes. The alert may be throttled (30 minutes per host) or disabled in Splunk."))
+                    "Nothing after 15 minutes. The alert may be throttled (per host) or disabled in Splunk."))
             else:
                 when = datetime.fromtimestamp(nxt, timezone.utc).strftime("%H:%M") if nxt else ""
                 stages["alert"].update(state="active", detail=f"Next check around {when} UTC")
@@ -602,6 +640,9 @@ class DemoController:
                 "start_at": start_at, "sent_at": sent_at, "next_check": nxt, "caldera": self.caldera_ready,
                 "lab": self._lab is not None,
                 "stages": [stages[key] for key, _, _ in STAGES], "incident": incident,
+                "incidents": listed, "expected": EXPECTED_ALL if mode in ALL_SIX_MODES else None,
+                "following": state == "sent" and mode in ALL_SIX_MODES and len(listed) < EXPECTED_ALL
+                and bool(sent_at) and now - sent_at <= GIVE_UP,
                 "can_run": can_run, "cooldown_until": cooldown if cooldown > now else None}
 
 
@@ -610,4 +651,5 @@ def disabled_snapshot() -> dict[str, Any]:
             "start_at": None, "sent_at": None, "next_check": None, "caldera": False, "lab": False,
             "stages": [{"key": k, "label": label, "why": why, "state": "pending", "detail": ""}
                        for k, label, why in STAGES],
-            "incident": None, "can_run": False, "cooldown_until": None}
+            "incident": None, "incidents": [], "expected": None, "following": False,
+            "can_run": False, "cooldown_until": None}
