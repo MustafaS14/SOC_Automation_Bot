@@ -60,16 +60,18 @@ class FakeCaldera:
     def __init__(self, agent_after: int = 0, finish_after: int = 2, error: Exception | None = None):
         self.agent_checks, self.agent_after, self.polls, self.finish_after = 0, agent_after, 0, finish_after
         self.started: list[str] = []
+        self.everything: list[bool] = []
         self.error = error
 
     async def agent_alive(self) -> bool:
         self.agent_checks += 1
         return self.agent_checks > self.agent_after
 
-    async def start_operation(self, label: str) -> str:
+    async def start_operation(self, label: str, everything: bool = False) -> str:
         if self.error:
             raise self.error
         self.started.append(label)
+        self.everything.append(everything)
         return "op-1"
 
     async def operation(self, op_id: str):
@@ -82,6 +84,7 @@ class FakeTracker:
     def __init__(self):
         self.kinds: int | None = 0
         self.incident = None
+        self.incidents: list[dict] = []
         self.fail = False
         self.since: list[float] = []
 
@@ -93,6 +96,9 @@ class FakeTracker:
 
     async def incident_since(self, since: float):
         return self.incident
+
+    async def incidents_since(self, since: float):
+        return self.incidents
 
 
 async def no_sleep(_seconds: float) -> None:
@@ -296,7 +302,54 @@ def test_an_operation_that_never_finishes_times_out(parts):
     ctl, _, _ = controller(parts, caldera=FakeCaldera(finish_after=10**9))
     assert ctl.start(lambda *_: None, "caldera")[0]
     wait_for(lambda: ctl.state == "error")
-    assert "four minutes" in ctl.message
+    assert "seven minutes" in ctl.message
+
+
+def test_the_recon_button_runs_the_small_adversary_and_the_all_button_the_six_attack_one(parts):
+    for mode, expected in (("caldera", False), ("all", True)):
+        caldera = FakeCaldera()
+        ctl, commands, _ = controller(parts, caldera=caldera)
+        assert ctl.start(lambda *_: None, mode)[0]
+        wait_for(lambda: ctl.state == "sent")
+        assert caldera.everything == [expected] and commands.agents == 1
+
+
+def test_the_full_run_uses_the_six_attack_adversary(parts):
+    caldera = FakeCaldera()
+    ctl, _, _ = controller(parts, caldera=caldera, lab=FakeLab(ready_after=1))
+    assert ctl.start(lambda *_: None, "full")[0]
+    wait_for(lambda: ctl.state == "sent")
+    assert caldera.everything == [True]
+
+
+def test_the_six_attack_modes_need_caldera(parts):
+    ctl, _, _ = controller(parts)
+    assert ctl.start(lambda *_: None, "all")[0] is False
+
+
+def test_the_six_attack_run_lists_every_incident_and_keeps_looking_until_all_arrive(parts):
+    tracker = FakeTracker()
+    tracker.kinds = 5
+    tracker.incident = {"id": 5, "rule": "Discovery burst", "severity": "Medium", "status": "open"}
+    tracker.incidents = [tracker.incident]
+    ctl, _, _ = controller(parts, tracker=tracker, caldera=FakeCaldera())
+    assert ctl.start(lambda *_: None, "all")[0]
+    wait_for(lambda: ctl.state == "sent")
+    wait_for(lambda: len(ctl.snapshot()["incidents"]) == 1)
+    snap = ctl.snapshot()
+    assert snap["expected"] == demo.EXPECTED_ALL and snap["following"] is True
+    tracker.incidents = [{"id": n, "rule": f"Rule {n}", "severity": "High", "status": "open"}
+                         for n in range(1, demo.EXPECTED_ALL + 1)]
+    wait_for(lambda: len(ctl.snapshot()["incidents"]) == demo.EXPECTED_ALL)
+    wait_for(lambda: ctl.snapshot()["following"] is False)
+
+
+def test_a_recon_only_run_has_no_incident_list(parts):
+    ctl, _, _ = controller(parts, caldera=FakeCaldera())
+    assert ctl.start(lambda *_: None, "caldera")[0]
+    wait_for(lambda: ctl.state == "sent")
+    snap = ctl.snapshot()
+    assert snap["incidents"] == [] and snap["expected"] is None and snap["following"] is False
 
 
 def test_a_full_run_starts_the_three_machines_waits_for_them_and_then_attacks(parts):
@@ -309,7 +362,7 @@ def test_a_full_run_starts_the_three_machines_waits_for_them_and_then_attacks(pa
     assert commands.agents == 1 and caldera.started
     assert [stage(ctl, k)["state"] for k in ("lab", "window", "agent", "operation", "sent")] == ["done"] * 5
     assert "all answering" in stage(ctl, "lab")["detail"]
-    assert audited == [("success", "Lab started and Caldera operation finished")]
+    assert audited == [("success", "Lab started and all six attacks finished")]
 
 
 def test_a_full_run_that_starts_late_in_a_slot_waits_for_the_next_one_after_the_lab_is_up(parts):
@@ -616,6 +669,22 @@ def test_the_caldera_button_runs_the_caldera_mode_and_is_audited_with_it(stack):
     assert stack.commands.agents == 1 and stack.commands.calls == 0
 
 
+def test_the_all_six_button_runs_the_all_mode_and_is_audited_with_it(stack):
+    stack.ctl._caldera = FakeCaldera()
+    admin, _ = login(stack.app, "admin")
+    assert "demo-run-all" in admin.get("/demo").get_data(as_text=True)
+    post(admin, "/demo/run", "/demo", confirm="yes", mode="all")
+    wait_for(lambda: stack.ctl.state == "sent")
+    wait_for(lambda: any(e["action"] == "demo.run" for e in stack.audit()))
+    assert stack.ctl._caldera.everything == [True]
+
+
+def test_the_sudoers_for_the_victim_grant_the_three_six_attack_commands_exactly():
+    text = (DEMO_DIR / "sudoers" / "soc-demo-victim").read_text()
+    for cmd in ("/usr/sbin/useradd -M -s /usr/sbin/nologin soctest", "/usr/sbin/userdel soctest", "/bin/sh -c true"):
+        assert cmd in text
+
+
 def test_the_full_button_starts_the_lab_in_mock_style_runs(stack):
     stack.ctl._caldera, stack.ctl._lab = FakeCaldera(), FakeLab()
     admin, _ = login(stack.app, "admin")
@@ -628,6 +697,7 @@ def test_the_full_button_starts_the_lab_in_mock_style_runs(stack):
 
 def test_the_status_endpoint_is_not_written_to_the_audit_log(stack):
     admin, _ = login(stack.app, "admin")
+    wait_for(lambda: any(e["action"] == "auth.login" for e in stack.audit()))  # the login is written a moment later
     before = len(stack.audit())
     for _ in range(3):
         admin.get("/demo/status.json")
@@ -703,7 +773,7 @@ def test_the_sudoers_files_grant_only_listed_commands_without_a_password(name):
     assert len(rules) == 1 and "NOPASSWD:" in rules[0]
     granted = rules[0].split("NOPASSWD:")[1]
     assert "ALL" not in granted and "*" not in granted
-    assert all(c.strip().startswith("/usr/") for c in granted.split(","))
+    assert all(c.strip().startswith("/usr/") or c.strip() == "/bin/sh -c true" for c in granted.split(","))
 
 
 def test_the_victim_start_script_can_skip_the_agent_for_the_demo_button():

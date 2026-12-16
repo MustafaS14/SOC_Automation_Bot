@@ -224,7 +224,7 @@ def create_app(web: WebSettings, backends: Backends, users: UserStore,
             host=web.demo_ssh_host, user=web.demo_ssh_user, key_path=web.demo_ssh_key)
         caldera = demo_mode.MockCaldera() if mock else (demo_mode.CalderaClient(
             url=web.demo_caldera_url, key=web.demo_caldera_key, adversary=web.demo_caldera_adversary,
-            group=web.demo_caldera_group, host=web.demo_host) if web.demo_caldera_url else None)
+            adversary_all=web.demo_caldera_adversary_all, group=web.demo_caldera_group, host=web.demo_host) if web.demo_caldera_url else None)
         lab = None
         if mock:
             lab = demo_mode.MockLab()
@@ -967,7 +967,8 @@ def create_app(web: WebSettings, backends: Backends, users: UserStore,
         return render_template("demo.html", snap=demo.snapshot() if demo else demo_mode.disabled_snapshot(),
                                commands=demo_mode.COMMANDS, margin=demo_mode.SAFE_MARGIN,
                                caldera_margin=demo_mode.CALDERA_MARGIN,
-                               adversary=web.demo_caldera_adversary)
+                               adversary=web.demo_caldera_adversary, adversary_all=web.demo_caldera_adversary_all,
+                               expected=demo_mode.EXPECTED_ALL)
 
     @app.get("/demo/status.json")
     @needs(Permission.ADMIN)

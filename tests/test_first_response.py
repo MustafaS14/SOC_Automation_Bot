@@ -1,5 +1,6 @@
 from types import SimpleNamespace
 
+import asyncio
 import discord
 import pytest
 
@@ -123,6 +124,8 @@ def make_bot(splunk, severities=("High", "Medium")):
         enrichment=FakeEnrichment(), cve=None, hec=None, store=Store(), audit_log=Audit(), spawned=[],
     )
     bot._spawn = bot.spawned.append
+    bot._delivery_lock = asyncio.Lock()
+    bot._deliver = lambda inc, ch: SocBot._deliver(bot, inc, ch)
     bot._first_response = lambda inc, ch: SocBot._first_response(bot, inc, ch)
     return bot, chan
 
@@ -131,10 +134,34 @@ def make_bot(splunk, severities=("High", "Medium")):
 async def test_post_alert_spawns_first_response_only_for_configured_severities(severity, expected):
     bot, chan = make_bot(FakeSplunk())
     await SocBot.post_alert(bot, incident(severity=severity))
-    assert len(bot.spawned) == expected
+    assert len(bot.spawned) == 1  # the delivery of the alert and its follow-ups, as one task
     for coro in bot.spawned:
         await coro
     assert len(chan.sent) == 1 + expected
+
+
+async def test_alerts_are_posted_one_at_a_time_each_followed_by_its_own_first_response():
+    bot, chan = make_bot(FakeSplunk())
+    for n in (1, 2, 3):
+        await SocBot.post_alert(bot, incident(id=n))
+    await asyncio.gather(*bot.spawned)  # all three at once, as when Splunk fires several alerts together
+    titles = [s["embed"].title for s in chan.sent]
+    assert titles == ["#1 - r", "First response for #1", "#2 - r", "First response for #2",
+                      "#3 - r", "First response for #3"]
+
+
+async def test_a_slow_followup_is_skipped_so_the_next_alert_is_not_held_up(monkeypatch):
+    bot, chan = make_bot(FakeSplunk())
+    monkeypatch.setattr("soc_bot.discord_bot.bot.FOLLOWUP_TIMEOUT", 0.05)
+
+    async def slow(inc, ch):
+        await asyncio.sleep(5)
+
+    bot._first_response = slow
+    await SocBot.post_alert(bot, incident(id=1))
+    await SocBot.post_alert(bot, incident(id=2))
+    await asyncio.gather(*bot.spawned)
+    assert [s["embed"].title[:2] for s in chan.sent] == ["#1", "#2"]
 
 
 async def test_first_response_comment_audit_and_card():

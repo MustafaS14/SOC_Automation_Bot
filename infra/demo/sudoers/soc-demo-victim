@@ -1,3 +1,5 @@
 # Install on soc-victim: sudo install -m 440 -o root -g root soc-demo-victim /etc/sudoers.d/soc-demo
-# Lets the demo button's start script run exactly these commands without a password, and nothing else.
-mus ALL=(root) NOPASSWD: /usr/bin/systemctl start auditd filebeat, /usr/sbin/auditctl -l, /usr/sbin/augenrules --load, /usr/bin/systemctl restart systemd-timesyncd
+# Lets the demo button run exactly these commands without a password, and nothing else. The last three are the
+# harmless commands of the "all six attacks" demo: make and remove a login-less test user, and open a root shell
+# that does nothing (which is what the sudo alert looks for).
+mus ALL=(root) NOPASSWD: /usr/bin/systemctl start auditd filebeat, /usr/sbin/auditctl -l, /usr/sbin/augenrules --load, /usr/bin/systemctl restart systemd-timesyncd, /usr/sbin/useradd -M -s /usr/sbin/nologin soctest, /usr/sbin/userdel soctest, /bin/sh -c true
