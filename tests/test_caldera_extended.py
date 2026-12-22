@@ -35,7 +35,7 @@ def test_new_abilities_in_the_full_coverage_adversary():
     text = next(p.read_text() for p in (CALDERA / "adversaries").glob("*.yml") if "SOC full coverage" in p.read_text())
     order = re.findall(r"^- ([0-9a-f-]{36})$", text, re.M)
     new_ids = [i for t, a in _abilities().items() if t in NEW for i in re.findall(r"^- id: (\S+)", a, re.M)]
-    assert len(new_ids) == 9 and set(new_ids) <= set(order) and len(order) == 15
+    assert len(new_ids) == 9 and set(new_ids) <= set(order) and len(order) == 16
 
 
 def test_auditd_keys_match_the_searches():

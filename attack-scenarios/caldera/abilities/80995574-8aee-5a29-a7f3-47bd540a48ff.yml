@@ -1,0 +1,18 @@
+- id: 80995574-8aee-5a29-a7f3-47bd540a48ff
+  name: 'SOC vulnerability check'
+  description: 'Looks for Log4j jar files, as someone checking exposure to Log4Shell would. Prints file names only and changes nothing.'
+  tactic: discovery
+  technique_id: T1518
+  technique_name: 'Software Discovery'
+  requirements: []
+  executors:
+  - name: sh
+    platform: linux
+    timeout: 60
+    cleanup: []
+    payloads: []
+    parsers: []
+    command: |
+      echo "Checking exposure to CVE-2021-44228 (Log4Shell)"
+      find /opt /usr /home /var -maxdepth 6 -name 'log4j-core*.jar' 2>/dev/null
+      exit 0

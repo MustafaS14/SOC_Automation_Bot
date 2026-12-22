@@ -108,7 +108,7 @@ def glance(result: "FirstResponse") -> str:
     if result.vulns is not None and result.vulns.scanned:
         parts.append(f"{result.vulns.fixable} fixable CVEs on the host")
     if result.cves:
-        parts.append(f"{len(result.cves)} CVE named")
+        parts.append(", ".join(f"{c.cve_id} {c.priority}" for c in result.cves))
     return " | ".join(parts) if parts else "nothing to check for this alert"
 
 

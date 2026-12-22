@@ -351,7 +351,23 @@ def first_response(incident_id: int, result: Any) -> discord.Embed:
     elif result.enrich_error:
         embed.add_field(name="Source IP", value=f"Could not check this address ({md(result.enrich_error, 100)}).", inline=False)
     if result.cves:
-        lines = [f"**{found.cve_id}** - {md(found.brief, 120)}" for found in result.cves]
+        lines = []
+        for found in result.cves:
+            lines.append(f"**{found.cve_id}** - {found.priority}")
+            if found.kev_name:
+                lines.append(md(found.kev_name, 100))
+            facts = []
+            if found.cvss_score is not None:
+                severity = f" {found.cvss_severity.title()}" if found.cvss_severity else ""
+                facts.append(md(f"CVSS {found.cvss_score:.1f}{severity} (NVD)", 60))
+            if found.epss is not None:
+                facts.append(f"EPSS {found.epss_text}: chance of exploitation in 30 days")
+            if found.kev:
+                facts.append("on the CISA exploited list" + (f" since {md(found.kev_added[:10], 12)}" if found.kev_added else ""))
+            elif found.found:
+                facts.append("not on the CISA exploited list")
+            if facts:
+                lines.append(" | ".join(facts))
         lines.append("Context only: a CVE named in the evidence does not show that the host is vulnerable.")
         embed.add_field(name="CVE named in the evidence", value=_t("\n".join(lines), 1000), inline=False)
     vulns = getattr(result, "vulns", None)

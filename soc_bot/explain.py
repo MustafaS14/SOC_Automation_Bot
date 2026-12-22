@@ -19,6 +19,11 @@ class Explanation:
 # The first keyword found in the rule name (lower case) picks the explanation. Order matters: "history" is checked
 # before "discovery" because a history alert can also mention commands.
 _RULES: tuple[tuple[str, Explanation], ...] = (
+    ("vulnerability hunting", Explanation(
+        "Commands searched this host for vulnerable software, or named a known vulnerability (a CVE).",
+        "Attackers check which flaws a machine has before choosing how to break in.",
+        "Read the CVE card below: it says how severe the flaw is and whether it is being exploited. Then check whether the host really runs that software.",
+    )),
     ("credential hunting", Explanation(
         "Commands searched this host for private keys or password files.",
         "Attackers look for keys they can reuse to log in to other machines.",
