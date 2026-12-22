@@ -13,9 +13,4 @@
     payloads: []
     parsers: []
     command: |
-      F="$HOME/.bashrc"
-      cp -p "$F" "$F.soc-bak"
-      echo '# soc-test: harmless lab marker' >> "$F"
-      sleep 2
-      cat "$F.soc-bak" > "$F"
-      rm -f "$F.soc-bak"
+      F="$HOME/.bashrc"; cp -p "$F" "$F.soc-bak"; echo '# soc-test: harmless lab marker' >> "$F"; sleep 2; cat "$F.soc-bak" > "$F"; rm -f "$F.soc-bak"

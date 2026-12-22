@@ -14,5 +14,4 @@
     payloads: []
     parsers: []
     command: |
-      tar czf /tmp/soc-test.tgz /etc/hostname /etc/os-release 2>/dev/null
-      exit 0
+      tar czf /tmp/soc-test.tgz /etc/hostname /etc/os-release 2>/dev/null; exit 0

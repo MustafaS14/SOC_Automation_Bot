@@ -13,6 +13,4 @@
     payloads: []
     parsers: []
     command: |
-      find "$HOME" -maxdepth 3 -name 'id_rsa*' -o -name 'id_ed25519*' -o -name 'id_ecdsa*' 2>/dev/null
-      grep -rIl 'PRIVATE KEY' "$HOME/.ssh" 2>/dev/null
-      exit 0
+      find "$HOME" -maxdepth 3 -name 'id_rsa*' -o -name 'id_ed25519*' -o -name 'id_ecdsa*' 2>/dev/null; grep -rIl 'PRIVATE KEY' "$HOME/.ssh" 2>/dev/null; exit 0

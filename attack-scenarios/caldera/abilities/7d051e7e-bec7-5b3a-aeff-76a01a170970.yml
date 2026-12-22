@@ -14,5 +14,4 @@
     payloads: []
     parsers: []
     command: |
-      curl -s -m 10 -o /dev/null -X POST --data-binary @/tmp/soc-test.tgz "#{server}/soc-lab/upload"
-      exit 0
+      curl -s -m 10 -o /dev/null -X POST --data-binary @/tmp/soc-test.tgz "#{server}/soc-lab/upload"; exit 0

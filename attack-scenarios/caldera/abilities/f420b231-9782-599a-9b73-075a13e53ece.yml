@@ -14,7 +14,4 @@
     payloads: []
     parsers: []
     command: |
-      curl -s -m 10 -o /tmp/soc-payload.bin "#{server}/"
-      sleep 1
-      rm -f /tmp/soc-payload.bin
-      exit 0
+      curl -s -m 10 -o /tmp/soc-payload.bin "#{server}/"; sleep 1; rm -f /tmp/soc-payload.bin; exit 0
