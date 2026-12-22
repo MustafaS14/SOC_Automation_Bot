@@ -20,7 +20,7 @@
     if (!snap) return "";
     var now = Date.now() / 1000 + offset;
     if (snap.state === "waiting" && snap.start_at) return "Waiting for a safe point in the slot: " + clock(snap.start_at - now) + " left.";
-    if (snap.state === "running") return snap.mode === "commands" ? "Running the commands now." : (snap.mode === "full" ? "Starting the lab and running the attacks." : (snap.mode === "all" ? "All six attacks in progress." : "Caldera attack in progress."));
+    if (snap.state === "running") return snap.mode === "commands" ? "Running the commands now." : (snap.mode === "full" ? "Starting the lab and running the attacks." : (snap.mode === "all" ? "All attacks in progress." : "Caldera attack in progress."));
     if (snap.state === "error") return "The run failed: " + snap.message;
     if (snap.state === "sent" && snap.incident) return "Done. The incident is open.";
     if (snap.state === "sent" && snap.next_check) return "Commands sent. The next alert check is in about " + clock(snap.next_check - now) + ".";

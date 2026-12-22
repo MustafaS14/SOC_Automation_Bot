@@ -44,7 +44,7 @@ A full run now raises 14 cards: the original seven, these six and the CVE one be
 
 ## Run
 
-The Demo page's "Run all six attacks" now runs all fifteen abilities, and "Start the lab and run everything" does too. Allow about 4 minutes for the operation and 5 to 15 minutes for the 13 cards.
+The Demo page's "Run all attacks" now runs all sixteen abilities, and "Start the lab and run everything" does too. Allow 15 to 20 minutes for the operation (Caldera runs one step at a time) and a few more for the 14 cards. The first full run on 2026-12-22 raised all 14 (#235 to #248).
 
 ## Known limits
 

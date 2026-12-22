@@ -12,8 +12,8 @@
   <h2>Run the detection demo on {{ snap.host }}</h2>
   <p>Four ways to run it. Nothing you type is ever sent: the console starts fixed scripts only, and the victim limits the demo key to one script.</p>
   <ul class="demo-modes">
-    <li><strong>Start the lab and run everything.</strong> Runs the start script on <code>soc-siem</code>, <code>soc-attacker</code> and <code>soc-victim</code>, waits until Splunk, the bot, Caldera and the audit services answer (Splunk takes up to 15 minutes on a cold start), then runs the <code>{{ adversary_all }}</code> operation: all six attacks below. The VMs must already be powered on in VirtualBox.</li>
-    <li><strong>All six attacks.</strong> For when the lab is already up. A fresh agent runs the <code>{{ adversary_all }}</code> operation: reconnaissance, hiding the shell history, cron persistence, a new local user, a root shell through sudo, and an SSH brute force. About {{ expected }} incidents follow: those six, plus one the agent's own start raises. They are listed below as they arrive.</li>
+    <li><strong>Start the lab and run everything.</strong> Runs the start script on <code>soc-siem</code>, <code>soc-attacker</code> and <code>soc-victim</code>, waits until Splunk, the bot, Caldera and the audit services answer (Splunk takes up to 15 minutes on a cold start), then runs the <code>{{ adversary_all }}</code> operation: all the attacks below. The VMs must already be powered on in VirtualBox.</li>
+    <li><strong>All attacks.</strong> For when the lab is already up. A fresh agent runs the <code>{{ adversary_all }}</code> operation: reconnaissance, hiding the shell history, cron persistence, a new local user, a root shell through sudo, an SSH brute force, password and key hunting, login persistence, log and date tampering, data staging and a CVE check. It takes 15 to 20 minutes. About {{ expected }} incidents follow, one per alert, including one the agent's own start raises. They are listed below as they arrive.</li>
     <li><strong>Recon attack only.</strong> Creates a fresh Caldera agent on the victim, starts the <code>{{ adversary }}</code> operation in Caldera, and follows it to the one Discovery incident. A shorter version of the Caldera story, and takes about a minute longer to start than the fixed commands.</li>
     <li><strong>Fixed commands.</strong> Sends five reconnaissance commands (<code>{% for c in commands %}{{ c }}{% if not loop.last %}, {% endif %}{% endfor %}</code>) straight over SSH. Predictable, and the fallback if Caldera misbehaves.</li>
   </ul>
@@ -22,7 +22,7 @@
     <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
     <label class="check"><input type="checkbox" name="confirm" value="yes"> This attack may run on my own lab victim.</label>
     <button class="primary" type="submit" name="mode" value="full" id="demo-run-full" {% if not snap.can_run or not snap.lab %}disabled{% endif %}>Start the lab and run everything</button>
-    <button type="submit" name="mode" value="all" id="demo-run-all" {% if not snap.can_run or not snap.caldera %}disabled{% endif %}>Run all six attacks</button>
+    <button type="submit" name="mode" value="all" id="demo-run-all" {% if not snap.can_run or not snap.caldera %}disabled{% endif %}>Run all attacks</button>
     <button type="submit" name="mode" value="caldera" id="demo-run" {% if not snap.can_run or not snap.caldera %}disabled{% endif %}>Run the recon attack only</button>
     <button type="submit" name="mode" value="commands" id="demo-run-commands" {% if not snap.can_run %}disabled{% endif %}>Run the fixed commands</button>
   </form>

@@ -55,8 +55,9 @@ STAGES = (
      "Caldera has nobody to give the attack to."),
     ("operation", "Caldera runs the attack operation",
      "An operation tells the agent which steps to run. The recon attack runs reconnaissance commands, the same first "
-     "moves a real intruder makes. The six-attack run adds hiding history, cron persistence, a new user, a root shell "
-     "and an SSH brute force."),
+     "moves a real intruder makes. The full run adds hiding history, cron persistence, a new user, a root shell, an "
+     "SSH brute force and nine more steps: password and key hunting, login persistence, log and date tampering, "
+     "data staging and a CVE check."),
     ("sent", "The commands run on the victim",
      "The victim's audit system (auditd) writes a record for every command that is run."),
     ("splunk", "The commands are recorded in Splunk",
@@ -192,7 +193,7 @@ class CalderaClient:
         return False
 
     async def start_operation(self, label: str, everything: bool = False) -> str:
-        """Starts the demo adversary (or, with `everything`, the six-attack one) on the group; returns the operation id."""
+        """Starts the demo adversary (or, with `everything`, the full-coverage one) on the group; returns the operation id."""
         wanted = self.adversary_all if everything else self.adversary
         adversary_id = None
         for adv in await self._call("GET", "/api/v2/adversaries"):
@@ -411,7 +412,7 @@ class DemoController:
             self._checked = None
         self._b.runner.spawn(self._execute(generation, audit))
         wait = int(self.start_at - now)
-        what = {"caldera": "the Caldera attack", "all": "the six attacks", "full": "the lab start-up"}.get(mode, "the commands")
+        what = {"caldera": "the Caldera attack", "all": "all the attacks", "full": "the lab start-up"}.get(mode, "the commands")
         return True, (f"Waiting {wait} seconds for the next detection slot, then {what} runs."
                       if wait > 1 else f"Running {what} now.")
 
@@ -516,7 +517,7 @@ class DemoController:
             self._cooldown_until = max(window_end(self.start_at), window_end(self.sent_at))
             self.state = "sent"
         audit("success", f"{len(COMMANDS)} commands sent" if mode == "commands" else
-              ({"full": "Lab started and all six attacks finished", "all": "All six attacks finished"}.get(
+              ({"full": "Lab started and all attacks finished", "all": "All attacks finished"}.get(
                   mode, "Caldera operation finished")))
 
     # ---- following the run ------------------------------------------------------------------------------

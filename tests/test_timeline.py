@@ -73,7 +73,11 @@ def test_every_tested_attack_type_lists_its_attck_techniques():
     for key, tid in (("history", "T1070.003"), ("newuser", "T1136.001"), ("sudo", "T1548.003"),
                      ("bruteforce", "T1110"), ("cron", "T1053.003")):
         assert tid in tl.techniques_for(by_key[key]), key
-    assert tl.techniques_for(by_key["other"]) == []
+    # The alerts added later have no colour of their own yet, so they sit under "Other alerts". The original
+    # techniques must never end up there.
+    original = {"T1036.005", "T1033", "T1057", "T1082", "T1087.001", "T1016", "T1070.003", "T1136.001", "T1548.003",
+                "T1110", "T1053.003"}
+    assert not original & set(tl.techniques_for(by_key["other"]))
 
 
 def test_every_attack_type_has_its_own_colour_slot_and_other_is_grey():

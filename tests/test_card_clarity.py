@@ -71,6 +71,19 @@ def test_repeated_lines_are_counted_and_the_rest_is_summarised():
     assert lines[0] == "16:01:42  whoami  (x3)" and len(lines) == 3 and hidden == 2
 
 
+def test_login_banner_commands_are_listed_after_the_real_ones():
+    rows = [
+        {"_time": "2026-12-22 17:20:01", "cmd": "/usr/bin/env -i PATH=/usr/local/sbin:/usr/bin run-parts --lsbsysinit /etc/update-motd.d"},
+        {"_time": "2026-12-22 17:20:01", "cmd": "uname -r"},
+        {"_time": "2026-12-22 17:20:02", "cmd": "cat /var/run/reboot-required"},
+        {"_time": "2026-12-22 17:21:10", "cmd": "find /home/mus -name id_rsa*"},
+        {"_time": "2026-12-22 17:21:11", "cmd": "sudo cat /etc/shadow"},
+    ]
+    lines, hidden = first_response.readable_lines(rows)
+    assert "find /home/mus" in lines[0] and "sudo cat /etc/shadow" in lines[1]
+    assert "update-motd" in lines[2] and hidden == 2  # nothing is dropped, only moved to the end
+
+
 def test_first_response_card_starts_with_a_one_line_summary_and_explains_failures():
     result = first_response.FirstResponse(
         hunts=[

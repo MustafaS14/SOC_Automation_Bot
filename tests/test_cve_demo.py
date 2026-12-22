@@ -4,7 +4,7 @@ import re
 from pathlib import Path
 
 from soc_bot import first_response
-from soc_bot.attack_coverage import BUILT, TECHNIQUES
+from soc_bot.attack_coverage import TECHNIQUES, TESTED
 from soc_bot.discord_bot import embeds
 from soc_bot.explain import explain
 from soc_bot.models import CveReport
@@ -32,7 +32,7 @@ def test_the_alert_carries_the_cve_into_its_description():
     section = CONF.split(f"[{RULE}]", 1)[1].split("\n[", 1)[0]
     assert "action.soc_bot_webhook = 1" in section and 'techniques="T1518"' in section
     assert "mvjoin(cves" in section and "description" in section
-    assert any(t.id == "T1518" and t.status == BUILT and t.rules == (RULE,) for t in TECHNIQUES)
+    assert any(t.id == "T1518" and t.status == TESTED and t.rules == (RULE,) for t in TECHNIQUES)
     assert explain(RULE) is not None
 
 

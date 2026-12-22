@@ -18,8 +18,15 @@ An attacker who has just got into a machine usually looks around first: who am I
 | 6 | Risky sudo use: root shell, wrong password or not allowed | T1548.003 | **Proven** by Caldera on 19 November: cards #53 and #56 |
 | 7 | SSH brute force: many failed logins from one address | T1110 | **Proven** by Caldera on 19 November: cards #71 and #77 (card #60 came earlier from a hand-run loop) |
 | 8 | Cron job added or changed | T1053.003 | **Proven** by Caldera on 19 November: cards #70 and #74. Needs the `cron_change` auditd rule on the victim |
+| 9 | Password file read: /etc/shadow opened by a login session | T1003.008 | **Proven** by Caldera on 22 December: card #244. Needs the `shadow_read` auditd rule |
+| 10 | Credential hunting: private keys or password files searched for | T1552.004 | **Proven** by Caldera on 22 December: card #241 |
+| 11 | Login persistence: SSH key or shell startup file changed | T1098.004, T1546.004 | **Proven** by Caldera on 22 December: card #243. Needs the `ssh_key_change` and `shell_profile_change` auditd rules |
+| 12 | Log tampering: a system log was deleted or emptied | T1070.002 | **Proven** by Caldera on 22 December: card #248. Needs the `log_tamper` auditd rule |
+| 13 | Timestomping: file dates changed with touch | T1070.006 | **Proven** by Caldera on 22 December: card #242 |
+| 14 | Data staging and transfer: archive, upload or download in ten minutes | T1560.001, T1041, T1105 | **Proven** by Caldera on 22 December: card #247 |
+| 15 | Vulnerability hunting: commands searching for a CVE or vulnerable software | T1518 | **Proven** by Caldera on 22 December: card #246, whose first response names CVE-2021-44228 with NVD, EPSS and CISA details |
 
-## Rule reference: all eight alerts
+## Rule reference: all fifteen alerts
 
 Every alert is a Splunk saved search in [`savedsearches.conf`](../infra/siem/splunk/savedsearches.conf). They run every five minutes, look back fifteen minutes (the heartbeat looks back 24 hours, because it asks when a host was last heard), and each result row becomes one incident. Every search returns the same columns, which is what the webhook reads: `host`, `severity`, `techniques` and `description` (plus `src_ip` for the brute-force rule). `tests/test_attack_coverage.py` checks that every saved search posts to the bot and sets a severity and a description, so a new rule that forgets one fails the tests.
 
@@ -33,6 +40,13 @@ Every alert is a Splunk saved search in [`savedsearches.conf`](../infra/siem/spl
 | 6 | Risky sudo use | A root shell through sudo, a wrong sudo password, or a user not in sudoers | 15 min | Medium | `auth.log` |
 | 7 | SSH brute force | Five or more failed SSH logins from one address in ten minutes | 10 min | High | `auth.log` |
 | 8 | Cron job added or changed | A write to a cron file or directory by a login session | 5 min | High | auditd, key `cron_change` |
+| 9 | Password file read | `/etc/shadow` opened by a program other than the normal login helpers | 15 min | High | auditd, key `shadow_read` |
+| 10 | Credential hunting | `find`, `grep` or `cat` aimed at private keys or password files | 15 min | Medium | auditd |
+| 11 | Login persistence | A write to `authorized_keys` (High) or `.bashrc` (Medium) by a login session | 15 min | High or Medium | auditd, keys `ssh_key_change`, `shell_profile_change` |
+| 12 | Log tampering | `rm`, `truncate`, `shred` or `unlink` on a file under `/var/log` | 15 min | High | auditd, key `log_tamper` |
+| 13 | Timestomping | `touch -d`, `-t` or `-r` setting a file date by hand | 15 min | Medium | auditd |
+| 14 | Data staging and transfer | An archive command together with an upload or download (`curl`, `wget`) in ten minutes | 10 min | High | auditd |
+| 15 | Vulnerability hunting | A command that names a CVE or searches for vulnerable software; the CVE ID goes into the alert so the bot can look it up | 15 min | Medium | auditd |
 
 Severity is set inside each search (`eval severity=...`), not in Splunk's own alert level, because the bot reads the search result. Severity decides the card colour, and the console's threat level comes from the worst severity still open.
 
@@ -164,6 +178,19 @@ These five were added together. Each one is a saved search in [`savedsearches.co
 - **Sudo is noisy on purpose**: an administrator who opens `sudo -i` will raise a card. That is the trade-off of watching root shells; the 30-minute throttle per host keeps it to one card.
 - **Brute force limit**: ten-minute windows are fixed, so five failures that straddle a boundary can be missed. Failures from many different addresses are not added up.
 - **New user limit**: it reads `useradd`'s line in `auth.log`. An account created by editing `/etc/passwd` by hand is not seen.
+
+## 9 to 15: the extended attacks (2026-12-22)
+
+Seven more alerts came with nine new Caldera abilities (credential access, persistence, defense evasion, collection, exfiltration and command and control) and one CVE check, all in the `SOC full coverage` adversary (16 steps). The attacks are described in [04-extended-coverage.md](../attack-scenarios/04-extended-coverage.md). Three of them need the extra file watches in [`infra/auditd/soc-extended.rules`](../infra/auditd/soc-extended.rules) on the victim (`shadow_read`, `ssh_key_change`, `shell_profile_change`, `log_tamper`), and the victim's sudoers file allows exactly the four commands the abilities use.
+
+**Proven end to end.** One run of the Demo page on 22 December raised all 14 incidents (#235 to #248), each with its own alert card and first-response card. The first run missed three of them, and the cause is a lesson worth keeping: Caldera removes the line breaks from a multi-line ability, so the steps were glued into one broken command (`sudo cat /etc/shadow > /dev/nullexit 0` never ran `cat`). Every ability is now a single line with the steps joined by semicolons.
+
+**Limits.**
+
+- *Password file read* leaves out the normal login helpers (`sudo`, `sshd`, `su`, `login`, `passwd` and similar) by name. An attacker who runs `cat` as root through one of those paths is seen; one who borrows a helper's name is not.
+- *Login persistence* sees writes to two files only (`authorized_keys` and `.bashrc` of the lab user). Other startup files are not watched.
+- *Data staging* needs two kinds of activity in one ten-minute window, so a lone `tar` stays quiet by design.
+- *Vulnerability hunting* shows that someone looked for a CVE. It does not show the host is vulnerable, and the card says so.
 
 ## Proven end to end
 
