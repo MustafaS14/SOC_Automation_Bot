@@ -1,0 +1,21 @@
+- id: 5ed3f53c-0588-591f-9510-c89ea1b7a52e
+  name: 'SOC SSH key persistence'
+  description: 'Adds a fake, unusable key line to authorized_keys, then restores the file from a backup copy.'
+  tactic: persistence
+  technique_id: T1098.004
+  technique_name: 'Account Manipulation: SSH Authorized Keys'
+  requirements: []
+  executors:
+  - name: sh
+    platform: linux
+    timeout: 60
+    cleanup: []
+    payloads: []
+    parsers: []
+    command: |
+      F="$HOME/.ssh/authorized_keys"; mkdir -p "$HOME/.ssh"; touch "$F"
+      cp -p "$F" "$F.soc-bak"
+      echo 'ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIsocLabTestKeyNotARealKeyXXXXXXXXXXXXXXXXXXXX soc-test' >> "$F"
+      sleep 2
+      cat "$F.soc-bak" > "$F"
+      rm -f "$F.soc-bak"

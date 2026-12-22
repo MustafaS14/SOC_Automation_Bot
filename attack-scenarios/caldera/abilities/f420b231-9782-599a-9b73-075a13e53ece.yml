@@ -1,0 +1,20 @@
+- id: f420b231-9782-599a-9b73-075a13e53ece
+  name: 'SOC tool download'
+  description: 'Downloads a page from the Caldera server into /tmp and deletes it again. Nothing is run.'
+  tactic: command-and-control
+  technique_id: T1105
+  technique_name: 'Ingress Tool Transfer'
+  requirements: []
+  executors:
+  - name: sh
+    platform: linux
+    timeout: 60
+    cleanup:
+    - 'rm -f /tmp/soc-payload.bin'
+    payloads: []
+    parsers: []
+    command: |
+      curl -s -m 10 -o /tmp/soc-payload.bin "#{server}/"
+      sleep 1
+      rm -f /tmp/soc-payload.bin
+      exit 0

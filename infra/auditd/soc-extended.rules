@@ -1,0 +1,22 @@
+## SOC lab, extended coverage: file watches for the nine extra Caldera attacks.
+## Install: sudo cp soc-extended.rules /etc/audit/rules.d/soc-extended.rules && sudo augenrules --load
+## Before loading, every watched path must exist or augenrules refuses to load:
+##   touch ~/.ssh/authorized_keys && chmod 600 ~/.ssh/authorized_keys
+## The two home-folder paths below are for the lab user "mus"; change them if your user is different.
+## Verify:  sudo auditctl -l | grep -c -E "shadow_read|ssh_key_change|shell_profile_change|log_tamper"   (expect 4)
+##
+## Same filter as soc.rules: only login sessions (auid>=1000) are recorded, so services stay quiet.
+
+## T1003.008: someone reads the password hash file. Normal logins also read it, but through the helper programs
+## that the Splunk search leaves out (unix_chkpwd, sudo, sshd, su, login, passwd and similar).
+-a always,exit -F arch=b64 -F path=/etc/shadow -F perm=r -F auid>=1000 -F auid!=4294967295 -k shadow_read
+
+## T1098.004: the file that lists which keys may log in.
+-a always,exit -F arch=b64 -F path=/home/mus/.ssh/authorized_keys -F perm=wa -F auid>=1000 -F auid!=4294967295 -k ssh_key_change
+
+## T1546.004: the shell startup file that runs at every login.
+-a always,exit -F arch=b64 -F path=/home/mus/.bashrc -F perm=wa -F auid>=1000 -F auid!=4294967295 -k shell_profile_change
+
+## T1070.002: files created, changed or removed under /var/log by a login session. The Splunk search keeps only
+## rm, truncate, shred and unlink, so ordinary admin work that writes a log stays quiet.
+-a always,exit -F arch=b64 -F dir=/var/log -F perm=wa -F auid>=1000 -F auid!=4294967295 -k log_tamper

