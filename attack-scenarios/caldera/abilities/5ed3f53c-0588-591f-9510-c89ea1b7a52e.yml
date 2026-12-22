@@ -13,9 +13,4 @@
     payloads: []
     parsers: []
     command: |
-      F="$HOME/.ssh/authorized_keys"; mkdir -p "$HOME/.ssh"; touch "$F"
-      cp -p "$F" "$F.soc-bak"
-      echo 'ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIsocLabTestKeyNotARealKeyXXXXXXXXXXXXXXXXXXXX soc-test' >> "$F"
-      sleep 2
-      cat "$F.soc-bak" > "$F"
-      rm -f "$F.soc-bak"
+      F="$HOME/.ssh/authorized_keys"; mkdir -p "$HOME/.ssh"; touch "$F"; cp -p "$F" "$F.soc-bak"; echo 'ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIsocLabTestKeyNotARealKeyXXXXXXXXXXXXXXXXXXXX soc-test' >> "$F"; sleep 2; cat "$F.soc-bak" > "$F"; rm -f "$F.soc-bak"

@@ -13,6 +13,4 @@
     payloads: []
     parsers: []
     command: |
-      echo "Checking exposure to CVE-2021-44228 (Log4Shell)"
-      find /opt /usr /home /var -maxdepth 6 -name 'log4j-core*.jar' 2>/dev/null
-      exit 0
+      echo "Checking exposure to CVE-2021-44228 (Log4Shell)"; find /opt /usr /home /var -maxdepth 6 -name 'log4j-core*.jar' 2>/dev/null; exit 0

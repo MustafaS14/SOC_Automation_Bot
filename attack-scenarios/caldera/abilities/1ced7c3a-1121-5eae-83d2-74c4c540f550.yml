@@ -14,8 +14,4 @@
     payloads: []
     parsers: []
     command: |
-      F=/tmp/soc-test-stomp; touch "$F"
-      touch -d '2019-01-01 00:00:00' "$F"
-      touch -r /etc/hostname "$F"
-      sleep 1
-      rm -f "$F"
+      F=/tmp/soc-test-stomp; touch "$F"; touch -d '2019-01-01 00:00:00' "$F"; touch -r /etc/hostname "$F"; sleep 1; rm -f "$F"

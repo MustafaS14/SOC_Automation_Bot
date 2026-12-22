@@ -14,7 +14,4 @@
     payloads: []
     parsers: []
     command: |
-      sudo touch /var/log/soc-test.log
-      sudo truncate -s 0 /var/log/soc-test.log
-      sleep 2
-      sudo rm -f /var/log/soc-test.log
+      sudo touch /var/log/soc-test.log; sudo truncate -s 0 /var/log/soc-test.log; sleep 2; sudo rm -f /var/log/soc-test.log

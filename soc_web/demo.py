@@ -74,7 +74,7 @@ LAB_ROLES = ("siem", "attacker", "victim")
 LAB_NAMES = {"siem": "Splunk and the bot", "attacker": "Caldera", "victim": "the victim's audit services"}
 CALDERA_MARGIN = 150  # a Caldera operation takes a minute or more to reach the victim, so it needs more of the slot
 OP_POLL = 4.0
-OP_POLLS = 100  # about seven minutes: the six-attack operation takes two to three
+OP_POLLS = 450  # about thirty minutes: the 16-step operation takes 15 to 20 (Caldera runs one step at a time)
 EXPECTED_ALL = 14  # the original six attacks and the agent's own start (7), plus seven new alerts
 ATTACK_MODES = ("caldera", "all", "full")  # the modes that go through Caldera
 ALL_SIX_MODES = ("all", "full")  # the modes that run the full-coverage adversary
@@ -469,7 +469,7 @@ class DemoController:
                 self._note(generation, operation="Finished")
                 return
             await self._sleep(OP_POLL)
-        raise APIError("Demo", 504, "The operation did not finish within seven minutes. Check Caldera.")
+        raise APIError("Demo", 504, "The operation did not finish within thirty minutes. Check Caldera.")
 
     async def _execute(self, generation: int, audit: Callable[[str, str], None]) -> None:
         assert self.start_at is not None

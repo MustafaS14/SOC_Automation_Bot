@@ -13,5 +13,4 @@
     payloads: []
     parsers: []
     command: |
-      sudo cat /etc/shadow > /dev/null
-      exit 0
+      sudo cat /etc/shadow > /dev/null; exit 0

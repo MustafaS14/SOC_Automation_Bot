@@ -302,7 +302,7 @@ def test_an_operation_that_never_finishes_times_out(parts):
     ctl, _, _ = controller(parts, caldera=FakeCaldera(finish_after=10**9))
     assert ctl.start(lambda *_: None, "caldera")[0]
     wait_for(lambda: ctl.state == "error")
-    assert "seven minutes" in ctl.message
+    assert "thirty minutes" in ctl.message
 
 
 def test_the_recon_button_runs_the_small_adversary_and_the_all_button_the_six_attack_one(parts):
