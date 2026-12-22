@@ -13,8 +13,8 @@ The console is read-only everywhere except this page. The **Demo** page (admin o
 
 There are four buttons:
 
-- **Start the lab and run everything** first runs the start script on `soc-siem`, `soc-attacker` and `soc-victim`, waits until Splunk and the bot, Caldera and the victim's audit services all answer (a cold Splunk takes up to 15 minutes), then runs the **six-attack** operation (the `SOC full coverage` adversary). It is step 0 added in front of the list. The VMs must already be powered on in VirtualBox.
-- **Run all six attacks** does the seven steps above with the `SOC full coverage` adversary: reconnaissance, history off, cron persistence, a new local user, a root shell through sudo and an SSH brute force. About seven incidents follow (the six, plus one the agent's own start raises), and the page lists them as they arrive. For when the lab is already running.
+- **Start the lab and run everything** first runs the start script on `soc-siem`, `soc-attacker` and `soc-victim`, waits until Splunk and the bot, Caldera and the victim's audit services all answer (a cold Splunk takes up to 15 minutes), then runs the full operation (the `SOC full coverage` adversary, 16 steps). It is step 0 added in front of the list. The VMs must already be powered on in VirtualBox.
+- **Run all attacks** does the seven steps above with the `SOC full coverage` adversary: reconnaissance, history off, cron persistence, a new local user, a root shell through sudo, an SSH brute force, and nine more (password and key hunting, login persistence, log and date tampering, data staging, a CVE check). The operation takes 15 to 20 minutes and the page waits up to thirty. About 14 incidents follow, one per alert (including one the agent's own start raises), and the page lists them as they arrive. For when the lab is already running.
 - **Run the recon attack only** is the same with the small `SOC demo discovery` adversary: one Discovery incident, and a shorter wait.
 - **Run the fixed commands** skips the Caldera steps and sends five reconnaissance commands (`whoami`, `id`, `uname -a`, `hostname`, `ip a`) straight over SSH. Use it as the fallback if Caldera misbehaves.
 
@@ -141,6 +141,6 @@ Two settings decide whether a run produces a *new* incident number and card:
 | Cards mixed up or out of order | The bot on `soc-siem` is on the old code: `git pull` and `sudo systemctl restart soc-bot-lab`. |
 | Alert | The per-host alert throttle (15 minutes when the lab is started from the page), the alert enabled in Splunk, the bot running. |
 
-## The six-attack demo needs three extra sudo commands on the victim
+## The full demo needs extra sudo commands on the victim
 
 The new-user and sudo attacks run as `mus`, so the victim's sudoers file (`infra/demo/sudoers/soc-demo-victim`) also allows exactly `useradd -M -s /usr/sbin/nologin soctest`, `userdel soctest` and `/bin/sh -c true` without a password. They are fixed, argument for argument; nothing wider is granted. Reinstall the file after pulling (scp it, `sudo visudo -cf` it, then `sudo install -m 440 -o root -g root`), as in setup step 9. On the attacker, `git pull` and restart Caldera (or run `start-attacker.sh`) so the changed `SOC new local user` ability is installed.

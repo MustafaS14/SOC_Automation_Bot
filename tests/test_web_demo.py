@@ -362,7 +362,7 @@ def test_a_full_run_starts_the_three_machines_waits_for_them_and_then_attacks(pa
     assert commands.agents == 1 and caldera.started
     assert [stage(ctl, k)["state"] for k in ("lab", "window", "agent", "operation", "sent")] == ["done"] * 5
     assert "all answering" in stage(ctl, "lab")["detail"]
-    assert audited == [("success", "Lab started and all six attacks finished")]
+    assert audited == [("success", "Lab started and all attacks finished")]
 
 
 def test_a_full_run_that_starts_late_in_a_slot_waits_for_the_next_one_after_the_lab_is_up(parts):

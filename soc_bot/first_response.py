@@ -32,6 +32,12 @@ FRIENDLY_HUNTS = {HOST_HUNT: "Commands run on the host", IP_HUNT: "Events mentio
 _NOUNS = {HOST_HUNT: "commands on the host", IP_HUNT: "events from the source IP"}
 MAX_SHOWN = 3
 LINE_WIDTH = 110
+# The login banner (message of the day) runs a burst of helper commands at every SSH login. They are real events,
+# but they bury the attacker's commands, so they are listed after everything else.
+LOGIN_NOISE = re.compile(
+    r"update-motd|run-parts|update-notifier|release-upgrade|unattended-upgrades|fsck-at-reboot|reboot-required"
+    r"|hwe-eol|tracker-extract|^/usr/bin/env -i PATH=|^uname -[orm]$|^stat -c|^dumpe2fs|^expr \d+ \+ \d+$"
+)
 
 
 def _audit_value(raw: str, key: str) -> str | None:
@@ -84,7 +90,8 @@ def readable_lines(rows: list[dict[str, Any]], limit: int = MAX_SHOWN) -> tuple[
         stamps.setdefault(text, str(row.get("_time", ""))[11:19])
     lines = []
     shown = 0
-    for text, count in list(counts.items())[:limit]:
+    ordered = sorted(counts.items(), key=lambda item: bool(LOGIN_NOISE.search(item[0])))  # stable: noise goes last
+    for text, count in ordered[:limit]:
         times = f"{stamps[text]}  " if stamps[text] else ""
         again = f"  (x{count})" if count > 1 else ""
         lines.append(f"{times}{text}"[: LINE_WIDTH - len(again)] + again)

@@ -23,7 +23,13 @@ DEST=/opt/splunk/etc/apps/search/local/savedsearches.conf
 [ -f "$SRC" ] || { echo "Missing $SRC" >&2; exit 1; }
 
 BACKUP="$DEST.bak.$(date +%Y%m%d%H%M%S)"
-docker exec -u splunk splunk cp "$DEST" "$BACKUP"
+# A fresh Splunk has no live file yet: create the folder, and only back up what exists.
+docker exec -u splunk splunk mkdir -p "$(dirname "$DEST")"
+if docker exec -u splunk splunk test -f "$DEST"; then
+  docker exec -u splunk splunk cp "$DEST" "$BACKUP"
+else
+  BACKUP="(none: no live file yet)"
+fi
 sed "s/^alert.suppress.period = .*/alert.suppress.period = $PERIOD/" "$SRC" \
   | docker exec -i -u splunk splunk tee "$DEST" > /dev/null
 

@@ -123,11 +123,11 @@ The Demo page runs the detection demo from the browser. It is off unless the con
 There are four buttons:
 
 - **Start the lab and run everything** starts the lab's services on `soc-siem`, `soc-attacker` and `soc-victim`, waits until Splunk, the bot, Caldera and the audit services answer, creates a fresh Caldera agent and runs the `SOC full coverage` operation (recon, shell history off, cron persistence, a new local user, a root shell through sudo, an SSH brute force).
-- **Run all six attacks** is the same run without the lab start-up.
+- **Run all attacks** is the same run without the lab start-up (16 steps, 15 to 20 minutes).
 - **Run the recon attack only** runs the small `SOC demo discovery` operation, which raises one Discovery incident.
 - **Run the fixed commands** sends five recon commands over SSH without Caldera. It is the fallback if Caldera misbehaves.
 
-The page shows the stages of the run with an explanation of each, and after an all-six run it lists every incident the run raised (about seven: the six attacks plus one that the agent's own start raises) with links to them. Setup, the one-time key and sudoers steps, and troubleshooting are in [demo-mode.md](demo-mode.md).
+The page shows the stages of the run with an explanation of each, and after an all-attacks run it lists every incident the run raised (about 14: one per alert, including one that the agent's own start raises) with links to them. Setup, the one-time key and sudoers steps, and troubleshooting are in [demo-mode.md](demo-mode.md).
 
 ## Run it
 
