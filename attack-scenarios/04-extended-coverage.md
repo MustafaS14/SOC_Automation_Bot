@@ -14,7 +14,7 @@ The **SOC full coverage** adversary now holds fifteen abilities: the original si
 | Exfiltration | SOC upload to server | T1041 | (same alert) |
 | Command and control | SOC tool download | T1105 | (same alert) |
 
-A full run now raises 13 cards: the original seven plus these six. The Demo page waits for 13.
+A full run now raises 14 cards: the original seven, these six and the CVE one below. The Demo page waits for 14.
 
 ## Why they are safe
 
@@ -52,3 +52,7 @@ The Demo page's "Run all six attacks" now runs all fifteen abilities, and "Start
 - The data-theft alert needs at least two kinds of activity in ten minutes (archive, upload, download), so one `tar` on its own stays quiet.
 - The file watches name `/home/mus`. Other users' files are not covered.
 - The transfer and credential-hunt rules read command text, so a determined attacker could avoid them; the file-watch rules (shadow, authorized_keys, .bashrc, logs) are harder to avoid.
+
+## The CVE step
+
+The sixteenth ability, **SOC vulnerability check** (T1518), names CVE-2021-44228 (Log4Shell) in a command and looks for Log4j jar files. The alert **Vulnerability hunting** puts the CVE ID in its description, so the bot's first response looks it up in NVD (severity), the CISA exploited list and FIRST EPSS, and the first-response card shows the result: priority, CVSS, EPSS and whether CISA lists it. Nothing is exploited: the ability only prints file names. Install it the same way as the others (`install_alerts.sh`, then `install.sh` on soc-attacker and a Caldera restart without `--fresh`).

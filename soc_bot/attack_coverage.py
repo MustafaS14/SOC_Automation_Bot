@@ -36,6 +36,7 @@ RULE_PERSIST = "Login persistence: SSH key or shell startup file changed"
 RULE_LOGS = "Log tampering: a system log was deleted or emptied"
 RULE_STOMP = "Timestomping: file dates changed with touch"
 RULE_STAGING = "Data staging and transfer: archive, upload or download in ten minutes"
+RULE_VULN = "Vulnerability hunting: commands searching for a CVE or vulnerable software"
 
 
 @dataclass(frozen=True)
@@ -86,6 +87,8 @@ TECHNIQUES: tuple[Technique, ...] = (
               "Caldera posts the test archive to the Caldera server."),
     Technique("T1105", "Ingress Tool Transfer", "Command and Control", BUILT, (RULE_STAGING,),
               "Caldera downloads a page into /tmp and deletes it."),
+    Technique("T1518", "Software Discovery", "Discovery", BUILT, (RULE_VULN,),
+              "Caldera looks for Log4j jars and names CVE-2021-44228; the first-response card then looks the CVE up."),
 )
 
 
