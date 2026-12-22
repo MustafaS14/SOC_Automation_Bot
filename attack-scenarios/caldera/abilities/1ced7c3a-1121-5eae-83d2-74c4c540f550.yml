@@ -1,0 +1,21 @@
+- id: 1ced7c3a-1121-5eae-83d2-74c4c540f550
+  name: 'SOC timestomp'
+  description: 'Changes the dates of its own temporary file with touch -d and touch -r, then deletes it.'
+  tactic: defense-evasion
+  technique_id: T1070.006
+  technique_name: 'Indicator Removal: Timestomp'
+  requirements: []
+  executors:
+  - name: sh
+    platform: linux
+    timeout: 60
+    cleanup:
+    - 'rm -f /tmp/soc-test-stomp'
+    payloads: []
+    parsers: []
+    command: |
+      F=/tmp/soc-test-stomp; touch "$F"
+      touch -d '2019-01-01 00:00:00' "$F"
+      touch -r /etc/hostname "$F"
+      sleep 1
+      rm -f "$F"

@@ -1,0 +1,18 @@
+- id: 52407969-8bed-5ea8-94c2-de341e9c5139
+  name: 'SOC archive staging'
+  description: 'Packs two harmless system files (host name and OS release) into an archive in /tmp.'
+  tactic: collection
+  technique_id: T1560.001
+  technique_name: 'Archive Collected Data: Archive via Utility'
+  requirements: []
+  executors:
+  - name: sh
+    platform: linux
+    timeout: 60
+    cleanup:
+    - 'rm -f /tmp/soc-test.tgz'
+    payloads: []
+    parsers: []
+    command: |
+      tar czf /tmp/soc-test.tgz /etc/hostname /etc/os-release 2>/dev/null
+      exit 0

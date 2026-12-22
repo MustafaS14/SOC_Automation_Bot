@@ -2,4 +2,5 @@
 # Lets the demo button run exactly these commands without a password, and nothing else. The last three are the
 # harmless commands of the "all six attacks" demo: make and remove a login-less test user, and open a root shell
 # that does nothing (which is what the sudo alert looks for).
-mus ALL=(root) NOPASSWD: /usr/bin/systemctl start auditd filebeat, /usr/sbin/auditctl -l, /usr/sbin/augenrules --load, /usr/bin/systemctl restart systemd-timesyncd, /usr/sbin/useradd -M -s /usr/sbin/nologin soctest, /usr/sbin/userdel soctest, /bin/sh -c true
+# Extended coverage (cat /etc/shadow and a test log under /var/log): the last four commands. Lab only.
+mus ALL=(root) NOPASSWD: /usr/bin/systemctl start auditd filebeat, /usr/sbin/auditctl -l, /usr/sbin/augenrules --load, /usr/bin/systemctl restart systemd-timesyncd, /usr/sbin/useradd -M -s /usr/sbin/nologin soctest, /usr/sbin/userdel soctest, /bin/sh -c true, /usr/bin/cat /etc/shadow, /usr/bin/touch /var/log/soc-test.log, /usr/bin/truncate -s 0 /var/log/soc-test.log, /usr/bin/rm -f /var/log/soc-test.log

@@ -19,6 +19,36 @@ class Explanation:
 # The first keyword found in the rule name (lower case) picks the explanation. Order matters: "history" is checked
 # before "discovery" because a history alert can also mention commands.
 _RULES: tuple[tuple[str, Explanation], ...] = (
+    ("credential hunting", Explanation(
+        "Commands searched this host for private keys or password files.",
+        "Attackers look for keys they can reuse to log in to other machines.",
+        "Check which files were touched, and replace any key that may have been seen.",
+    )),
+    ("password file read", Explanation(
+        "The file that stores password hashes (/etc/shadow) was read by a person's command, not by a normal login.",
+        "With the hashes an attacker can try to crack passwords offline, away from the host.",
+        "Check who ran it and why. If it was not planned, change the passwords on this host and look at what else that user ran.",
+    )),
+    ("login persistence", Explanation(
+        "A file that controls how someone gets back in was changed: the SSH authorized keys or the shell startup file (.bashrc).",
+        "A new key or startup line lets an attacker return later without a password.",
+        "Open the file, look for entries you do not recognise, remove them and ask who made the change.",
+    )),
+    ("log tampering", Explanation(
+        "A log file under /var/log was deleted or emptied.",
+        "Removing logs hides what happened on the host.",
+        "Find out which log it was, compare with the copy in Splunk, and see what ran just before.",
+    )),
+    ("timestomping", Explanation(
+        "A command set a file's dates by hand with touch.",
+        "Fake dates make a malicious file look old and harmless.",
+        "Find the file, compare its real change time, and see who ran the command.",
+    )),
+    ("data staging", Explanation(
+        "Files were packed into an archive and sent out or fetched with curl or wget.",
+        "That looks like data being collected and stolen, or a tool being brought in.",
+        "Find the destination address, check what the archive held, and isolate the host if it is unknown.",
+    )),
     ("history", Explanation(
         "Someone cleared the shell command history, or switched it off.",
         "That hides what they typed. It is a common cover-up step after something else was done.",

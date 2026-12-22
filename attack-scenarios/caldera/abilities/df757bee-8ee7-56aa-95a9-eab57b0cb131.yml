@@ -1,0 +1,20 @@
+- id: df757bee-8ee7-56aa-95a9-eab57b0cb131
+  name: 'SOC log clear'
+  description: 'Creates an empty test log under /var/log, empties it and deletes it. Never touches a real log.'
+  tactic: defense-evasion
+  technique_id: T1070.002
+  technique_name: 'Indicator Removal: Clear Linux or Mac System Logs'
+  requirements: []
+  executors:
+  - name: sh
+    platform: linux
+    timeout: 60
+    cleanup:
+    - 'sudo rm -f /var/log/soc-test.log'
+    payloads: []
+    parsers: []
+    command: |
+      sudo touch /var/log/soc-test.log
+      sudo truncate -s 0 /var/log/soc-test.log
+      sleep 2
+      sudo rm -f /var/log/soc-test.log

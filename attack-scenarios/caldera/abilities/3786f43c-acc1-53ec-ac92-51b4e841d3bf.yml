@@ -1,0 +1,17 @@
+- id: 3786f43c-acc1-53ec-ac92-51b4e841d3bf
+  name: 'SOC shadow read'
+  description: 'Reads /etc/shadow through sudo and throws the output away, so no hash ever leaves the host.'
+  tactic: credential-access
+  technique_id: T1003.008
+  technique_name: 'OS Credential Dumping: /etc/passwd and /etc/shadow'
+  requirements: []
+  executors:
+  - name: sh
+    platform: linux
+    timeout: 60
+    cleanup: []
+    payloads: []
+    parsers: []
+    command: |
+      sudo cat /etc/shadow > /dev/null
+      exit 0

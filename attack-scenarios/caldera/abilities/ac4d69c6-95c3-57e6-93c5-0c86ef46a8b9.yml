@@ -1,0 +1,18 @@
+- id: ac4d69c6-95c3-57e6-93c5-0c86ef46a8b9
+  name: 'SOC credential hunt'
+  description: 'Looks for SSH private keys under this user''s home. Prints file names only, never key contents.'
+  tactic: credential-access
+  technique_id: T1552.004
+  technique_name: 'Unsecured Credentials: Private Keys'
+  requirements: []
+  executors:
+  - name: sh
+    platform: linux
+    timeout: 60
+    cleanup: []
+    payloads: []
+    parsers: []
+    command: |
+      find "$HOME" -maxdepth 3 -name 'id_rsa*' -o -name 'id_ed25519*' -o -name 'id_ecdsa*' 2>/dev/null
+      grep -rIl 'PRIVATE KEY' "$HOME/.ssh" 2>/dev/null
+      exit 0
